@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { androidReleaseFilename as filename, androidReleaseUrl as url } from './androidRelease'
-const props = defineProps<{ copyOnly?: boolean }>()
+const props = defineProps<{ copyOnly?: boolean; label?: string }>()
 const state = ref<'idle' | 'downloading' | 'ready' | 'failed'>('idle')
 const received = ref(0)
 const total = ref(0)
@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <a class="text-button apk-update" :href="url" @click="start">App 更新</a>
+  <a class="text-button apk-update" :href="url" @click="start">{{ label ?? 'App 更新' }}</a>
   <div v-if="showCopy" class="apk-transfer">
     <span>在系统浏览器下载新版 APK，打开后覆盖安装。</span>
     <input ref="linkField" class="apk-link-field" type="url" aria-label="新版 APK 下载链接" readonly :value="url" />
@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
       <a class="text-button apk-update" :href="saveUrl" :download="filename">保存 APK</a>
     </template>
     <template v-else>
-      <span role="status">下载失败，点击 App 更新重试。</span>
+      <span role="status">下载失败，请点击「{{ label ?? 'App 更新' }}」重试。</span>
       <a class="text-button apk-update" :href="url">直接下载</a>
     </template>
   </div>

@@ -52,10 +52,21 @@ const [command] = process.argv.slice(2)
 if (command === 'record') {
   const source = join(root, 'dist/downloads', apkName)
   const apk = readFileSync(source)
-  let update = existsSync(releaseManifest) ? readJson(releaseManifest).update : undefined
+  const apkSha256 = digest(apk)
+  const previous = existsSync(releaseManifest) ? readJson(releaseManifest) : undefined
+  const { versionCode, versionName } = readJson(join(root, 'dist/downloads/android-version.json'))
+  if (!Number.isInteger(versionCode) || versionCode <= 0 || versionCode > 2100000000 ||
+      typeof versionName !== 'string' || !versionName || versionName.length > 64) {
+    throw new Error('Invalid APK version metadata')
+  }
+  const previousCode = previous?.apkVersion?.versionCode ?? previous?.update?.versionCode ?? 0
+  if (versionCode < previousCode || (versionCode === previousCode && apkSha256 !== previous?.apkSha256)) {
+    throw new Error('A different APK needs a newer version code')
+  }
+  const apkVersion = { versionCode, versionName }
+  let update = previous?.update
   if (!existsSync(finalUpdate)) {
-    const { versionCode, versionName } = readJson(join(root, 'dist/downloads/android-version.json'))
-    if (!Number.isInteger(versionCode) || versionCode <= (update?.versionCode ?? 0) || typeof versionName !== 'string') {
+    if (versionCode <= (update?.versionCode ?? 0)) {
       throw new Error('The final web update needs a newer APK version')
     }
     const files = gameFiles(apk)
@@ -75,9 +86,9 @@ if (command === 'record') {
   if (!update) throw new Error('Missing final web update metadata')
   mkdirSync(snapshot, { recursive: true })
   copyFileSync(source, join(snapshot, apkName))
-  write(releaseManifest, JSON.stringify({ apkSha256: digest(apk), update }, null, 2) + '\n')
+  write(releaseManifest, JSON.stringify({ apkSha256, apkVersion, update }, null, 2) + '\n')
 } else if (command === 'build') {
-  const { apkSha256, update } = readJson(releaseManifest)
+  const { apkSha256, apkVersion, update } = readJson(releaseManifest)
   const apk = readFileSync(join(snapshot, apkName))
   if (digest(apk) !== apkSha256) throw new Error('Release APK checksum mismatch')
   const files = gameFiles(apk)
@@ -91,7 +102,7 @@ if (command === 'record') {
     write(join(output, path), bytes)
   }
   const downloads = {
-    apk: { bytes: apk.length, parts: writeParts(apk, apkSha256) },
+    apk: { bytes: apk.length, parts: writeParts(apk, apkSha256), version: apkVersion },
     zip: { bytes: zip.length, parts: writeParts(zip, update.sha256) },
     update,
   }

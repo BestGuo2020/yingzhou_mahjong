@@ -1,6 +1,7 @@
 package online.guoguo_labs.yinzhoumahjong;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -13,6 +14,7 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +28,7 @@ import java.util.concurrent.Executors;
 public final class GameActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ENTRY = "https://" + HOST + "/index.html";
+    private static final String APK_UPDATE_PAGE = "https://yingzhoumahjong.guoguo-labs.online/?app-update=1";
     private static final long EXIT_WINDOW_MS = 2000;
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     private WebView game;
@@ -56,12 +59,26 @@ public final class GameActivity extends Activity {
         game.setWebChromeClient(new WebChromeClient());
         game.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !local(request.getUrl());
+                Uri uri = request.getUrl();
+                if (request.isForMainFrame() && request.hasGesture() && APK_UPDATE_PAGE.equals(uri.toString())) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+                    } catch (ActivityNotFoundException error) {
+                        Toast.makeText(GameActivity.this, "请用系统浏览器打开颍州扎杠麻将官网更新", Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
+                return !local(uri);
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (!local(uri)) return null;
                 String path = uri.getPath();
+                if ("/android/apk-version.json".equals(path) && "GET".equals(request.getMethod()) && !request.isForMainFrame()) {
+                    byte[] version = ("{\"versionCode\":" + BuildConfig.VERSION_CODE + "}").getBytes(StandardCharsets.UTF_8);
+                    return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                            Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(version));
+                }
                 if ("/android/replay-export".equals(path) && !request.isForMainFrame()) {
                     String id = uri.getQueryParameter("id");
                     if (id == null || !id.matches("replay-export-[0-9]+")) return missing();

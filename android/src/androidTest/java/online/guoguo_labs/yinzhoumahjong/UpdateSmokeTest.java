@@ -23,7 +23,7 @@ public final class UpdateSmokeTest extends Instrumentation {
         Bundle result = new Bundle();
         try {
             verifyApkResources();
-            result.putString("result", "PASS: bundled game, legacy update cleanup, and retained WebView storage");
+            result.putString("result", "PASS: bundled game, legacy update cleanup, retained storage, and packaged APK version");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             result.putString("error", android.util.Log.getStackTraceString(error));
@@ -46,6 +46,13 @@ public final class UpdateSmokeTest extends Instrumentation {
         Files.write(new File(version, "index.html").toPath(), "<title>Retired ZIP</title>".getBytes(StandardCharsets.UTF_8));
         Activity updated = launchGame();
         awaitBundledPage(updated);
+        evaluate(updated, "fetch('/android/apk-version.json').then(res => res.json()).then(data => { window.qaApkVersion = data.versionCode })");
+        long versionDeadline = SystemClock.elapsedRealtime() + 5000;
+        String installedCode = Integer.toString(BuildConfig.VERSION_CODE);
+        while (!installedCode.equals(evaluate(updated, "window.qaApkVersion"))) {
+            if (SystemClock.elapsedRealtime() >= versionDeadline) throw new AssertionError("Bundled APK version was not reported");
+            SystemClock.sleep(50);
+        }
         if (!"\"preserved\"".equals(evaluate(updated, "localStorage.getItem('qa:apk-update')")))
             throw new AssertionError("WebView storage did not survive");
         long end = SystemClock.elapsedRealtime() + 5000;

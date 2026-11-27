@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AndroidUpdateLink from './AndroidUpdateLink.vue'
-import { androidReleaseFilename, androidWebViewOrigin, legacyAndroidReleaseOrigin } from './androidRelease'
+import AndroidReleaseNotice from './AndroidReleaseNotice.vue'
+import { androidReleaseFilename, androidWebDownloadLabel, androidWebViewOrigin } from './androidRelease'
 import LobbyThemeVisual from './LobbyThemeVisual.vue'
 import GameSettingsSummary from './GameSettingsSummary.vue'
 import LobbyDialog from './LobbyDialog.vue'
@@ -21,7 +22,7 @@ const showEffectsPreview = import.meta.env.DEV
 const inAndroidWebView = window.location.origin === androidWebViewOrigin
 const showAndroidDownload = !inAndroidWebView
 const isFinalAndroidWebUpdate = inAndroidWebView && document.documentElement.hasAttribute('data-legacy-android-update')
-const showAndroidUpdate = isFinalAndroidWebUpdate || window.location.origin === legacyAndroidReleaseOrigin
+const androidDownloadLabel = androidWebDownloadLabel(window.location)
 const androidDownloadUrl = import.meta.env.DEV
   ? '/dist/downloads/' + androidReleaseFilename
   : import.meta.env.BASE_URL + 'downloads/' + androidReleaseFilename
@@ -51,7 +52,8 @@ const androidDownloadUrl = import.meta.env.DEV
           <button type="button" class="text-button" data-action-role="light" @click="emit('openStats')">我的战绩 →</button>
           <button type="button" class="text-button" data-action-role="light" data-testid="open-replay" @click="emit('openReplay')">对局回放 →</button>
           <button type="button" class="text-button" data-action-role="light" @click="emit('openRules')">游戏规则 →</button>
-          <AndroidUpdateLink v-if="showAndroidUpdate" :copy-only="isFinalAndroidWebUpdate" />
+          <AndroidUpdateLink v-if="isFinalAndroidWebUpdate || androidDownloadLabel" :copy-only="isFinalAndroidWebUpdate" :label="androidDownloadLabel" />
+          <AndroidReleaseNotice v-else-if="inAndroidWebView" />
           <a v-else-if="showAndroidDownload" class="text-button apk-download" :href="androidDownloadUrl" download>下载安卓版</a>
         </div>
       </section>

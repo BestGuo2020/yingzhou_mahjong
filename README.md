@@ -46,6 +46,8 @@ GitHub Actions 读取仓库 Secrets 中的 `YINZHOU_KEYSTORE_BASE64`（同一份
 
 APK 内置本次发布的全部游戏资源，断网也能首次开局。独立安卓应用通过同包名、同签名的新版 APK 覆盖安装。新版启动时清理旧热更新缓存，沿用同一个本地网页来源，保留金币和牌谱。
 
+支持版本提示的独立 APK 在大厅检查 `/downloads/android-version.json`。发现更高的 APK 版本时显示「发现新版 · 下载 APK」，点击后在系统浏览器打开新站的下载入口。APK 版本清单随签名发布更新，旧 APK 的 `/updates/latest.json` 继续提供固定的最后一次热更新。
+
 ## 保留的 LLM / TTS 环境说明
 
 以下是保留模块的上游接入说明。`VITE_API_BASE` 可指定服务地址；此配置不表示幺筒已提供联机或 LLM 对战。

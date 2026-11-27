@@ -1,16 +1,25 @@
 const apkPath = '/downloads/yinzhou-mahjong.apk'
+const apkVersionPath = '/downloads/android-version.json'
 const legacyOrigin = 'https://yinzhoumahjong.guoguo-labs.online'
+const androidOrigin = 'https://appassets.androidplatform.net'
 
 export async function serveRelease(context, kind) {
   const { request } = context
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } })
   const url = new URL(request.url)
   const isApk = kind === 'apk'
-  if (isApk && url.pathname !== apkPath) return new Response(null, { status: 404 })
+  if (isApk && url.pathname !== apkPath && url.pathname !== apkVersionPath) return new Response(null, { status: 404 })
   const metadata = await fetch(new URL('/release-files/current.json', url).href)
   if (!metadata.ok) return new Response(null, { status: 503 })
   const { apk, zip, update } = await metadata.json()
   const head = request.method === 'HEAD'
+  if (isApk && url.pathname === apkVersionPath) {
+    const headers = { 'Cache-Control': 'no-store', Vary: 'Origin' }
+    if (!apk.version) return new Response(null, { status: 404, headers })
+    headers['Content-Type'] = 'application/json'
+    if (request.headers.get('Origin') === androidOrigin) headers['Access-Control-Allow-Origin'] = androidOrigin
+    return new Response(head ? null : JSON.stringify(apk.version), { headers })
+  }
   if (!isApk && url.pathname === '/updates/latest.json') {
     return new Response(head ? null : JSON.stringify(update), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
