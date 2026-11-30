@@ -467,6 +467,130 @@ describe('抢杠和小牌限制', () => {
   })
 })
 
+describe('按公开杠补牌决策', () => {
+  const peng = (tile: TileType) => ({ type: 'peng' as const, tile, tiles: [tile, tile, tile] })
+  function position(indicator: TileType, faces: TileType[], melds: TileType[] = [], mode: Mode = 'fixed') {
+    const r = fixture(mode, indicator)
+    r.players[0].hand = held(...faces)
+    r.players[0].melds = melds.map(peng)
+    r.wall = [...createWall().slice(0, 37), indicator]
+    return r
+  }
+  function offer(r: Round, tile: TileType) {
+    r.turn = 3
+    r.players[3].discards.push(tile)
+    r.window = { kind: 'claim', seats: [0], tile }
+  }
+  function expectBloom(r: Round, tile: TileType, multiplier: number) {
+    const choice = chooseAction(r)
+    expect(choice).toMatchObject({ kind: 'win', win: { kind: 'bloom', tile, multiplier } })
+    run(r, choice)
+    expect(r.result?.deltas[0]).toBe(30 * multiplier)
+  }
+  const fourWan: TileType[] = ['m4','m4','m4','m4','m5','m6','m7','p4','p4','p6','p7','s6','s6']
+
+  it('第 2 手保留四万暗杠和五、八筒进张，摸到八筒才杠开', () => {
+    const r = position('s6', [...fourWan, 'm3'])
+    expect(chooseAction(r)).toEqual({ kind: 'discard', index: 13 })
+    for (const draw of ['p5','p8'] as const) {
+      const ready = position('s6', [...fourWan, draw])
+      const action = chooseAction(ready)
+      expect(action).toEqual({ kind: 'kong', kong: 'concealed', tile: 'm4' })
+      run(ready, action)
+      expectBloom(ready, 's6', 3)
+    }
+  })
+  it('第 4 手碰九筒保留第四张，进八万后补杠配将', () => {
+    const r = position('m8', ['m2','m3','m4','p5','p6','p7','p9','p9','p9','s1','s2','s3','s4'])
+    offer(r, 'p9')
+    expect(chooseAction(r)).toEqual({ kind: 'peng' })
+    run(r, chooseAction(r))
+    const discard = chooseAction(r)
+    expect(discard).toEqual({ kind: 'discard', index: r.players[0].hand.findIndex(t => t.face === 's1') })
+    run(r, discard)
+    r.turn = 0
+    r.window = { kind: 'draw' }
+    r.wall.unshift('m8')
+    run(r, { kind: 'draw' })
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'added', tile: 'p9' })
+    run(r, chooseAction(r))
+    expectBloom(r, 'm8', 2)
+  })
+  it('五筒和八筒全部见尽时改搭，还有八筒时保留杠开进张', () => {
+    const r = position('s6', [...fourWan, 'm3'])
+    r.players[1].discards = ['p5','p5','p5','p5','p8','p8','p8','p8']
+    const choice = chooseAction(r)
+    expect(choice.kind).toBe('discard')
+    if (choice.kind === 'discard') expect(['p6','p7']).toContain(r.players[0].hand[choice.index].face)
+    r.players[1].discards = ['p5','p5','p5','p5','p8','p8','p8']
+    expect(chooseAction(r)).toEqual({ kind: 'discard', index: 13 })
+  })
+  it('第 6 手七筒明杠可直接杠开', () => {
+    const r = position('m6', ['m6','m6','p5','p5','p7','p7','p7'], ['s9','p9'])
+    offer(r, 'p7')
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'exposed', tile: 'p7' })
+    run(r, chooseAction(r))
+    expectBloom(r, 'm6', 2)
+  })
+  it('第 9 手碰七条以后，立即用之前留的红中补杠', () => {
+    const r = position('s4', ['s4','s7','s7','red'], ['m1','red','white'])
+    offer(r, 's7')
+    expect(chooseAction(r)).toEqual({ kind: 'peng' })
+    run(r, chooseAction(r))
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'added', tile: 'red' })
+    run(r, chooseAction(r))
+    expectBloom(r, 's4', 2)
+  })
+  it('第 10 手保留两个补杠，先补红中，再补四条，用两张七万成将', () => {
+    const r = position('m7', ['m8','m8','m8','s1','s1','s4','red','p6'], ['red','s4'])
+    expect(chooseAction(r)).toEqual({ kind: 'discard', index: 7 })
+    r.players[0].hand[7] = ordinary('s1')
+    const before = structuredClone(r)
+    const first = chooseAction(r)
+    expect(r).toEqual(before)
+    expect(first).toEqual({ kind: 'kong', kong: 'added', tile: 'red' })
+    run(r, first)
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'added', tile: 's4' })
+    run(r, chooseAction(r))
+    expectBloom(r, 'm7', 4)
+  })
+  it('活杠只按已翻的尾牌估值，换尾后重新决定', () => {
+    const r = position('red', [...fourWan, 'p8'], [], 'live')
+    const choice = chooseAction(r)
+    expect(choice.kind).toBe('discard')
+    r.wall[r.wall.length - 2] = 's6'
+    r.players[1].hand = waitFor('s6')
+    expect(chooseAction(r)).toEqual(choice)
+    r.wall.pop()
+    r.indicator = 's6'
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'concealed', tile: 'm4' })
+    run(r, chooseAction(r))
+    expectBloom(r, 's6', 3)
+  })
+  it('同一副牌在死九补同色九，在死杠补亮牌本身', () => {
+    const faces = [...fourWan.map(face => face === 's6' ? 's9' as const : face), 'p8' as const]
+    const r = position('s6', faces, [], 'nine')
+    expect(chooseAction(position('s6', faces)).kind).toBe('discard')
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'concealed', tile: 'm4' })
+    run(r, chooseAction(r))
+    expectBloom(r, 's9', 3)
+  })
+  it('活杠明尾可配将，多家有碰牌可能换尾时可提前开杠', () => {
+    const r = position('m7', ['m7','p6','s2','s4','s4','s5','north','p1'], ['p6','red'], 'live')
+    r.settings.smallBan = true
+    r.players[1].melds = [peng('m3'), peng('p9')]
+    r.players[2].melds = [peng('p2'), peng('p7')]
+    r.players[3].melds = [peng('m4')]
+    const last = structuredClone(r)
+    last.wall = ['m2', 'm7']
+    expect(chooseAction(last).kind).toBe('discard')
+    expect(chooseAction(r)).toEqual({ kind: 'kong', kong: 'added', tile: 'p6' })
+    run(r, chooseAction(r))
+    expect(r.window.kind).toBe('turn')
+    expect(r.players[0].hand.filter(tile => tile.face === 'm7')).toEqual(held('m7','m7'))
+  })
+})
+
 describe('完整对局', () => {
   it.each([
     [4, '东4局', '南1局'], [8, '南4局', '西1局'], [12, '西4局', '北1局'],

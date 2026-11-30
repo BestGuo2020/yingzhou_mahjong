@@ -4,7 +4,7 @@ import { createWall, shuffle, tileName } from '../../core/rules/tiles'
 import { WALL_TOTAL, wallBreakIndexForDealer } from '../../core/rules/wallLayout'
 import type { ReplayStep } from '../../replay/types'
 import {
-  drawWin, isSuited, KONG_NAMES, nineOf, ordinary, ordinaryCount, payments, robWin, sortHeld, zhaWin,
+  drawWin, isSuited, KONG_NAMES, ordinary, ordinaryCount, payments, robWin, sortHeld, supplementFace, zhaWin,
   type Kong, type Seat, type Settings, type Win,
 } from './rules'
 
@@ -190,22 +190,24 @@ function afterBloomWindow(round: Round) {
   offerReveal(round, following(round.turn))
 }
 
-function completeKong(round: Round, seatIndex: number, kind: Kong, tile: TileType) {
-  const seat = round.players[seatIndex]
-  const from = kind === 'exposed' ? round.turn : null
-  let meldIndex = seat.melds.length
+/** 实际落牌和 AI 推演都从普通牌中扣除碰杠所需的张数。 */
+export function applySeatMeld(seat: Seat, kind: Kong | 'peng', tile: TileType, from?: number) {
+  const count = { added: 1, peng: 2, exposed: 3, concealed: 4 }[kind]
+  takeOrdinary(seat, tile, count)
   if (kind === 'added') {
-    takeOrdinary(seat, tile, 1)
-    meldIndex = seat.melds.findIndex(meld => meld.type === 'peng' && meld.tile === tile)
+    const meldIndex = seat.melds.findIndex(meld => meld.type === 'peng' && meld.tile === tile)
     const meld = seat.melds[meldIndex]
-    meld.type = 'gang'
-    meld.added = true
-    meld.tiles.push(tile)
-  } else {
-    takeOrdinary(seat, tile, kind === 'concealed' ? 4 : 3)
-    if (from !== null) round.players[from].discards.pop()
-    seat.melds.push({ type: kind === 'concealed' ? 'angang' : 'gang', tile, tiles: [tile, tile, tile, tile], from: from ?? undefined })
+    seat.melds[meldIndex] = { ...meld, type: 'gang', added: true, tiles: [...meld.tiles, tile] }
+    return meldIndex
   }
+  const type = kind === 'peng' ? 'peng' : kind === 'concealed' ? 'angang' : 'gang'
+  return seat.melds.push({ type, tile, tiles: Array(kind === 'peng' ? 3 : 4).fill(tile), from }) - 1
+}
+
+function completeKong(round: Round, seatIndex: number, kind: Kong, tile: TileType) {
+  const from = kind === 'exposed' ? round.turn : null
+  const meldIndex = applySeatMeld(round.players[seatIndex], kind, tile, from ?? undefined)
+  if (from !== null) round.players[from].discards.pop()
   round.turn = seatIndex
   round.lastDiscard = null
   round.window = { kind: 'supplement', kong: kind }
@@ -220,15 +222,24 @@ function takeSupplement(round: Round, kind: Kong) {
   const oldMarks = seat.hand.filter(item => item.marked).length
   round.origin = 'supplement'
   const marked = round.settings.mode !== 'live'
-  const supplement = marked
-    ? round.settings.mode === 'nine' && isSuited(round.indicator) ? nineOf(round.indicator) : round.indicator
-    : round.wall.pop()!
+  const supplement = marked ? supplementFace(round.settings.mode, round.indicator) : round.wall.pop()!
   addDraw(seat, supplement, marked)
   round.event = { t: 'draw', seat: round.turn, tile: supplement, fromTail: true,
     text: '杠补' + (marked ? '标记' : '') + tileName(supplement) }
   const win = drawWin(seat, round.settings, round.indicator, { kind, oldMarks })
   if (win) round.window = { kind: 'bloom', win }
   else afterBloomWindow(round)
+}
+
+export type KongAction = Extract<Action, { kind: 'kong' }>
+
+export function ownKongs(seat: Seat, allowConcealed: boolean): KongAction[] {
+  const actions: KongAction[] = []
+  for (const tile of new Set(seat.hand.filter(item => !item.marked).map(item => item.face))) {
+    if (allowConcealed && ordinaryCount(seat.hand, tile) === 4) actions.push({ kind: 'kong', kong: 'concealed', tile })
+    if (seat.melds.some(meld => meld.type === 'peng' && meld.tile === tile)) actions.push({ kind: 'kong', kong: 'added', tile })
+  }
+  return actions
 }
 
 export function legalActions(round: Round): Action[] {
@@ -255,12 +266,7 @@ export function legalActions(round: Round): Action[] {
   if (zha) actions.push({ kind: 'win', win: zha })
   const self = round.origin === 'draw' && drawWin(seat, round.settings, round.indicator)
   if (self) actions.push({ kind: 'win', win: self })
-  if (hasPlayableTile(round)) {
-    for (const tile of new Set(seat.hand.filter(item => !item.marked).map(item => item.face))) {
-      if (round.origin !== 'peng' && ordinaryCount(seat.hand, tile) === 4) actions.push({ kind: 'kong', kong: 'concealed', tile })
-      if (seat.melds.some(meld => meld.type === 'peng' && meld.tile === tile)) actions.push({ kind: 'kong', kong: 'added', tile })
-    }
-  }
+  if (hasPlayableTile(round)) actions.push(...ownKongs(seat, round.origin !== 'peng'))
   if (actions.length) actions.push({ kind: 'pass' })
   return [...actions, ...discards]
 }
@@ -356,10 +362,9 @@ export function stepRound(round: Round, actor: number, requested: Action): boole
     case 'peng': {
       if (round.window.kind !== 'claim') return false
       const { tile } = round.window
-      takeOrdinary(seat, tile, 2)
+      const meldIndex = applySeatMeld(seat, 'peng', tile, round.turn)
       round.players[round.turn].discards.pop()
-      seat.melds.push({ type: 'peng', tile, tiles: [tile, tile, tile], from: round.turn })
-      round.event = { t: 'meld', seat: actor, from: round.turn, kind: 'peng', actionType: 'peng', tile, meldIndex: seat.melds.length - 1 }
+      round.event = { t: 'meld', seat: actor, from: round.turn, kind: 'peng', actionType: 'peng', tile, meldIndex }
       round.turn = actor
       round.lastDiscard = null
       round.origin = 'peng'

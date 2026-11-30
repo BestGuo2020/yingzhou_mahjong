@@ -9,7 +9,7 @@ import { ordinary } from './rules'
 import { useYingzhouGame } from './useYingzhouGame'
 import { tileAudioFile } from '../../core/rules/tiles'
 import { splitWinningTile } from '../../core/presentation/winEffect'
-import { chooseAction } from './ai'
+import * as ai from './ai'
 import { handWaits } from './waits'
 import { HAND_REVEAL_MS } from './winMotion'
 
@@ -304,7 +304,7 @@ describe('颍州实桌沿用幺筒节奏', () => {
     const { game, state } = setup(f, voice)
     await vi.advanceTimersByTimeAsync(openTime + 1)
     expect(state.players[1].hand).toHaveLength(14)
-    const choice = chooseAction(state)
+    const choice = ai.chooseAction(state)
     if (choice.kind !== 'discard') throw new Error('本牌例应由 AI 出牌')
     const face = state.players[1].hand[choice.index].face
     await vi.advanceTimersByTimeAsync(1000)
@@ -385,6 +385,9 @@ describe('颍州实桌沿用幺筒节奏', () => {
     f.players[1].hand = [...f.players[1].hand.slice(0, 10), ...held('east','east','east')]
     const { game, state } = setup(f)
     await vi.advanceTimersByTimeAsync(openTime)
+    // 本例检验已选明杠的动画节奏，独立于 AI 对碰后留杠的估值。
+    const claim = vi.spyOn(ai, 'chooseAction').mockReturnValueOnce({ kind: 'kong', kong: 'exposed', tile: 'east' })
+    stops.push(() => claim.mockRestore())
     game.play({ kind: 'discard', index: 13 })
     await vi.advanceTimersByTimeAsync(1000)
     expect(state.window.kind).toBe('supplement')

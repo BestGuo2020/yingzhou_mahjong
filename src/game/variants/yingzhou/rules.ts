@@ -34,6 +34,10 @@ export interface Win {
 export const ordinary = (face: TileType): HeldTile => ({ face, marked: false })
 export const isSuited = (face: TileType): face is SuitedTile => face.length === 2
 export const nineOf = (face: SuitedTile): SuitedTile => (face[0] + '9') as SuitedTile
+export const supplementFace = (mode: Mode, indicator: TileType) =>
+  mode === 'nine' && isSuited(indicator) ? nineOf(indicator) : indicator
+export const normalWinFace = (face: TileType, settings: Settings) =>
+  !settings.smallBan || (isSuited(face) && Number(face[1]) >= 4)
 export const sortHeld = (hand: HeldTile[]) =>
   hand.sort((a, b) => tileOrder(a.face) - tileOrder(b.face) || Number(a.marked) - Number(b.marked))
 export const ordinaryCount = (hand: HeldTile[], face: TileType) =>
@@ -75,8 +79,7 @@ export function drawWin(seat: Seat, settings: Settings, indicator: TileType,
 }
 
 function ordinaryWinAllowed(seat: Seat, face: TileType, settings: Settings) {
-  return !seat.hand.some(tile => tile.marked)
-    && (!settings.smallBan || (isSuited(face) && Number(face[1]) >= 4))
+  return !seat.hand.some(tile => tile.marked) && normalWinFace(face, settings)
 }
 
 export function robWin(seat: Seat, face: TileType, settings: Settings): Win | null {
