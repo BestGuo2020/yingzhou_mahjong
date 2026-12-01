@@ -19,10 +19,10 @@ const length = defineModel<MatchLength>('length', { required: true })
 const emit = defineEmits<{ start: []; openReplay: []; openRules: []; openStats: [] }>()
 const picker = ref<'length' | 'rules' | null>(null)
 const showEffectsPreview = import.meta.env.DEV
-const inAndroidWebView = window.location.origin === androidWebViewOrigin
-const showAndroidDownload = !inAndroidWebView
+const showAndroidLinks = import.meta.env.MODE !== 'bilitoy'
+const inAndroidWebView = showAndroidLinks && window.location.origin === androidWebViewOrigin
 const isFinalAndroidWebUpdate = inAndroidWebView && document.documentElement.hasAttribute('data-legacy-android-update')
-const androidDownloadLabel = androidWebDownloadLabel(window.location)
+const androidDownloadLabel = showAndroidLinks ? androidWebDownloadLabel(window.location) : undefined
 const androidDownloadUrl = import.meta.env.DEV
   ? '/dist/downloads/' + androidReleaseFilename
   : import.meta.env.BASE_URL + 'downloads/' + androidReleaseFilename
@@ -52,9 +52,11 @@ const androidDownloadUrl = import.meta.env.DEV
           <button type="button" class="text-button" data-action-role="light" @click="emit('openStats')">我的战绩 →</button>
           <button type="button" class="text-button" data-action-role="light" data-testid="open-replay" @click="emit('openReplay')">对局回放 →</button>
           <button type="button" class="text-button" data-action-role="light" @click="emit('openRules')">游戏规则 →</button>
-          <AndroidUpdateLink v-if="isFinalAndroidWebUpdate || androidDownloadLabel" :copy-only="isFinalAndroidWebUpdate" :label="androidDownloadLabel" />
-          <AndroidReleaseNotice v-else-if="inAndroidWebView" />
-          <a v-else-if="showAndroidDownload" class="text-button apk-download" :href="androidDownloadUrl" download>下载安卓版</a>
+          <template v-if="showAndroidLinks">
+            <AndroidUpdateLink v-if="isFinalAndroidWebUpdate || androidDownloadLabel" :copy-only="isFinalAndroidWebUpdate" :label="androidDownloadLabel" />
+            <AndroidReleaseNotice v-else-if="inAndroidWebView" />
+            <a v-else class="text-button apk-download" :href="androidDownloadUrl" download>下载安卓版</a>
+          </template>
         </div>
       </section>
     </div>

@@ -6,9 +6,28 @@ declare const process: { env: Record<string, string | undefined> }
 
 // 本地 e2e 冒烟可用 VITE_API_TARGET 指向其他后端端口（默认 8000 开发实例）。
 const apiTarget = process.env.VITE_API_TARGET ?? 'http://127.0.0.1:8000'
+const omittedAndroidDownloads = '\0bilitoy-android-downloads'
+const omittedAndroidRelease = '\0bilitoy-android-release'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), {
+    name: 'bilitoy-omit-android-downloads',
+    apply: (_, { mode }) => mode === 'bilitoy',
+    enforce: 'pre',
+    resolveId(source) {
+      // Scoped Vue components can survive tree shaking even when their template branch is inactive.
+      if (/\/Android(?:UpdateLink|ReleaseNotice)\.vue$/.test(source)) return omittedAndroidDownloads
+      if (source.endsWith('/androidRelease')) return omittedAndroidRelease
+    },
+    load(id) {
+      if (id === omittedAndroidDownloads) return 'export default {}'
+      if (id === omittedAndroidRelease) return `
+        export const androidReleaseFilename = ''
+        export const androidWebViewOrigin = ''
+        export const androidWebDownloadLabel = () => undefined
+      `
+    },
+  }],
   css: {
     postcss: {
       plugins: [{

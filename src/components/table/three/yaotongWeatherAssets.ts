@@ -42,6 +42,8 @@ export function preloadWeatherAssets(): Promise<WeatherAssets> {
   const base = `${import.meta.env.BASE_URL}effects/yaotong-weather/`
   loaded = (async () => {
     const textures = {} as WeatherAssets['textures'], meshes = {} as WeatherAssets['meshes']
+    // Toy filters standalone OBJ files, so this build ships the mesh text in a JS module.
+    const bundledMeshes = import.meta.env.MODE === 'bilitoy' ? import('./yaotongWeatherMeshSources') : null
     const tasks = [
       ...Object.entries(WEATHER_TEXTURE_FILES).map(async ([name, file]) => {
         const url = base + file
@@ -56,11 +58,18 @@ export function preloadWeatherAssets(): Promise<WeatherAssets> {
         textures[name as keyof typeof textures] = texture
       }),
       ...Object.entries(WEATHER_MESH_FILES).map(async ([name, file]) => {
-        const response = await fetch(base + file, { cache: 'force-cache', signal: AbortSignal.timeout(15_000) })
-        if (!response.ok) throw new Error(`Weather mesh ${file}: ${response.status}`)
-        const geometry = parseWeatherMesh(await response.text())
+        const key = name as keyof typeof meshes
+        let source: string
+        if (bundledMeshes) {
+          source = (await bundledMeshes).default[key]
+        } else {
+          const response = await fetch(base + file, { cache: 'force-cache', signal: AbortSignal.timeout(15_000) })
+          if (!response.ok) throw new Error(`Weather mesh ${file}: ${response.status}`)
+          source = await response.text()
+        }
+        const geometry = parseWeatherMesh(source)
         geometry.name = file
-        meshes[name as keyof typeof meshes] = geometry
+        meshes[key] = geometry
       }),
     ]
     const results = await Promise.allSettled(tasks)

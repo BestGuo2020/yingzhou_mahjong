@@ -18,7 +18,9 @@ let themeObserver: MutationObserver | null = null
 
 const required = ref(false)
 const message = ref('')
-const androidDownloadLabel = typeof window !== 'undefined' ? androidWebDownloadLabel(window.location) : undefined
+const androidDownloadLabel = import.meta.env.MODE !== 'bilitoy' && typeof window !== 'undefined'
+  ? androidWebDownloadLabel(window.location)
+  : undefined
 
 function update() {
   const isPortrait = window.matchMedia('(orientation: portrait)').matches

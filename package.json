@@ -12,6 +12,7 @@
     "typecheck": "vue-tsc --noEmit",
     "build": "python scripts/android-release.py",
     "build:web": "npm run typecheck && vite build",
+    "build:bilitoy": "python scripts/bilitoy-release.py",
     "build:edgeone": "node scripts/edgeone-release.mjs build",
     "android:signing-init": "python scripts/android-release.py --init-signing",
     "preview": "vite preview --host 0.0.0.0",

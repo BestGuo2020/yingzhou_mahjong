@@ -2,8 +2,8 @@
 <html lang="zh-CN" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="UTF-8" />
-    <script>
-      if ('%PROD%' === 'true') {
+    <script type="module">
+      if (import.meta.env.PROD && import.meta.env.MODE !== 'bilitoy') {
         const measurementId = 'G-2PMNQJPWBM';
         window.dataLayer = window.dataLayer || [];
         window.gtag = function () { window.dataLayer.push(arguments); };
