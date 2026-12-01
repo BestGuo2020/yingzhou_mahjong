@@ -87,7 +87,7 @@ describe('颍州实桌沿用幺筒节奏', () => {
     expect(play.mock.calls.filter(([name]) => name === 'zhagang.ogg')).toHaveLength(1)
   })
 
-  it('抢补杠胡只展示被抢的第四张，离桌取消尚未到点的落牌声', async () => {
+  it.each([false, true])('抢补杠胡的第四张、金字重音和五秒亮牌时序，提前离桌=%s', async leaveEarly => {
     const round = fixture()
     round.turn = 1
     round.window = { kind: 'rob', seats: [0], tile: 'p5' }
@@ -101,12 +101,24 @@ describe('颍州实桌沿用幺筒节奏', () => {
     expect(game.winPresentation.value).toMatchObject({ robbedKongPlayerIndex: 1, robbedKongMeldIndex: 0, yingzhou: { kind: 'rob' } })
     expect(game.players.value[0].hand).toHaveLength(13)
     expect(game.players.value[1].melds[0].tiles).toHaveLength(3)
-    expect(game.winPatterns.value?.winners[0].label).toBe('抢补杠胡')
+    expect(game.winPatterns.value).toMatchObject({ duration: 5000, impactMs: 2850, winners: [{ label: '抢补杠胡' }] })
     expect(play).toHaveBeenCalledWith('hu.mp3')
     expect(play).not.toHaveBeenCalledWith('zhagang.ogg')
-    game.leave()
-    await vi.advanceTimersByTimeAsync(3100)
+    await vi.advanceTimersByTimeAsync(2849)
     expect(play).not.toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
+    if (leaveEarly) {
+      game.leave()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(play).not.toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
+      return
+    }
+    await vi.advanceTimersByTimeAsync(1)
+    expect(play).toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
+    await vi.advanceTimersByTimeAsync(2149)
+    expect(game.revealHands.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(game.revealHands.value).toBe(true)
+    expect(game.winEffect.value).toBeNull()
   })
 
   it('留扎自摸报自摸，推牌落定才响倒牌声', async () => {

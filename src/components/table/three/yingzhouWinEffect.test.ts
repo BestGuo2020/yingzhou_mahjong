@@ -42,16 +42,19 @@ describe('颍州胡牌的桌面动画', () => {
     const tile = group.children[0]
     sample(1000)
     expect(tile.position.toArray()).toEqual([source.x, source.y, source.z])
-    sample(1100)
+    sample(1820)
+    expect(tile.position.toArray()).toEqual([source.x, source.y, source.z])
+    sample(2100)
     expect(tile.position.x).toBeGreaterThan(source.x)
     expect(tile.position.x).toBeLessThan(anchor.x)
     const trail = group.children.find(n => n instanceof THREE.Sprite) as THREE.Sprite
     expect(trail.material.opacity).toBeGreaterThan(0)
     expect(trail.position.x).toBeLessThan(tile.position.x)
-    sample(1800)
+    sample(2530)
     expect(tile.position.distanceTo(new THREE.Vector3(anchor.x, anchor.y, anchor.z))).toBeLessThan(1e-10)
     expect(tile.scale.x).toBeCloseTo(1)
-    expect(sample(3075)).toBeNull()
+    expect(sample(5999)).not.toBeNull()
+    expect(sample(6000)).toBeNull()
   })
 
   it.each(['indicator', 'nine'] as const)('%s 三张牌分别从手牌出发并在赢家牌位并拢', kind => {

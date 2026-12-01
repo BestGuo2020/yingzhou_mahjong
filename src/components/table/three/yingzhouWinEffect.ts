@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { TileType } from '../../../game/core/contracts/types'
 import type { YingzhouWinDisplay } from '../../../game/variants/yingzhou/winMotion'
-import { WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../../game/variants/yingzhou/winMotion'
+import { ROB_KONG_BEATS, WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../../game/variants/yingzhou/winMotion'
 import { TABLE_LAYOUT } from '../../../game/core/presentation/tableLayout'
 import { themePresentationByName } from '../../../theme/themePresentation'
 import type { WinEffectPresenterOptions } from './winEffectPresenter'
@@ -90,8 +90,8 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
   const isZha = display.zhaIndices.length === 3
   const { cinematicStart, beamStart, impact } = YINGZHOU_WIN_MOTION[kind]
   const end = effect.duration * WIN_PLAYBACK_RATE
-  const beamPeak = Math.max(impact, beamStart + 160)
-  const flight = { takeoffAt: 0, impactAt: impact, landedAt: impact + 100 }
+  const beamPeak = kind === 'rob' ? beamStart + 160 : Math.max(impact, beamStart + 160)
+  const flight = { takeoffAt: ROB_KONG_BEATS.takeoff, impactAt: ROB_KONG_BEATS.tileLands, landedAt: ROB_KONG_BEATS.tileLands + 100 }
   const targets = tiles.map(tile => ({ x: tile.position.x, y: tile.position.y, z: tile.position.z, rotation: anchor.rotation }))
   const stage = THREE.MathUtils.smoothstep
   const still = effect.reducedMotion
@@ -121,20 +121,22 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
     }
   }
   function sample(time: number) {
-    const ms = Math.max(0, time - startedAt) * WIN_PLAYBACK_RATE
+    const elapsed = Math.max(0, time - startedAt)
+    const ms = elapsed * WIN_PLAYBACK_RATE
     setBeamStrength?.(stage(ms, beamStart, beamPeak) * (1 - stage(ms, end - 350, end)))
     const source = sources[0]
     if (motion && kind === 'rob' && source) {
-      const pose = sampleWinningTileFlight(source, anchor, flight, ms)
+      const pose = sampleWinningTileFlight(source, anchor, flight, elapsed)
       tiles[0].position.set(pose.x, pose.y, pose.z)
       tiles[0].rotation.y = pose.rotation
-      tiles[0].scale.setScalar(pose.scale)
+      tiles[0].scale.setScalar(1 + .38 * Math.sin(pose.progress * Math.PI))
       flecks.forEach((sprite, index) => {
-        const lag = (index + 1) * 15
-        const trace = sampleWinningTileFlight(source, anchor, flight, ms - lag)
+        const lag = (index + 1) * 20
+        const trace = sampleWinningTileFlight(source, anchor, flight, elapsed - lag)
         sprite.position.set(trace.x, trace.y + .18, trace.z)
         sprite.scale.setScalar(.37 - index * .035)
-        sprite.material.opacity = ms <= lag ? 0 : .72 * (1 - index / 8) * (1 - stage(ms, impact, impact + 110))
+        sprite.material.opacity = .72 * (1 - index / 8) * stage(elapsed - lag, flight.takeoffAt, flight.takeoffAt + 65)
+          * (1 - stage(elapsed, flight.impactAt, flight.landedAt))
       })
     } else if (motion && isZha) {
       tiles.forEach((tile, index) => {

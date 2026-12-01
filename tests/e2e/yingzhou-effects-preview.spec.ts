@@ -85,7 +85,7 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
   await page.clock.install({ time: new Date(now) })
   await page.clock.pauseAt(new Date(now + 500))
   for (const [action, title, frame] of [
-    ['扎杠', '扎亮牌', 1890], ['抢杠', '抢补杠胡', 850], ['杠开', '杠上开花', 875], ['自摸', '自摸', 715],
+    ['扎杠', '扎亮牌', 1890], ['抢杠', '抢补杠胡', 3250], ['杠开', '杠上开花', 875], ['自摸', '自摸', 715],
   ] as const) {
     await controls.getByRole('button', { name: action }).click({ force: true })
     await page.clock.fastForward(350)
@@ -96,8 +96,16 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
     const opacity = await hud.locator('.win-cinematic').evaluate(el => Number(getComputedStyle(el).opacity))
     if (action === '扎杠') expect(opacity).toBe(0)
     else expect(opacity).toBeGreaterThan(.9)
-    if (action === '抢杠') await expect(hud.locator('.rob-source-tag')).toHaveCount(0)
-    await page.clock.fastForward(frame - 212 - 32)
+    let elapsed = 212
+    if (action === '抢杠') {
+      await expect(hud.locator('.rob-source-tag')).toHaveCount(0)
+      // 黄雀落下前，动作字不能盖住这段水墨画。
+      await page.clock.fastForward(2800 - elapsed - 32)
+      await page.clock.runFor(32)
+      await expect(hud.locator('.win-lettering')).toHaveCSS('opacity', '0')
+      elapsed = 2800
+    }
+    await page.clock.fastForward(frame - elapsed - 32)
     await page.clock.runFor(32)
     const label = hud.getByRole('img', { name: title, exact: true })
     await expect(label).toBeInViewport()
@@ -110,6 +118,13 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
     await expect(hud.locator('canvas[data-win-effect-seats]')).toHaveAttribute('data-win-effect-seats', '[0]')
     if (action === '抢杠') await expect(hud.locator('.win-byline')).toHaveText('你抢上家的五筒')
     await test.info().attach(title, { body: await page.screenshot(), contentType: 'image/png' })
+    if (action === '抢杠') {
+      await page.clock.fastForward(4999 - frame)
+      await expect(hud).toHaveAttribute('data-phase', 'win-effect')
+      await page.clock.fastForward(1)
+      await expect(hud).toHaveAttribute('data-phase', 'revealing')
+      await expect(hud.locator('.win-cinematic')).toHaveCount(0)
+    }
     if (action === '自摸') {
       await page.clock.fastForward(1200)
       await expect(hud.locator('.hand-rack')).toHaveClass(/yingzhou-tip/)

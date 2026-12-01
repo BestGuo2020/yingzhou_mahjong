@@ -1,10 +1,16 @@
 import type { HeldTile, Win } from './rules'
 
 export const WIN_PLAYBACK_RATE = .8
+// Wall-clock milliseconds shared by the table flight, the illustrated cutaway and the settlement cue.
+export const ROB_KONG_BEATS = {
+  takeoff: 820, cut: 1120, tileLands: 1430, painting: 1710, dive: 2130,
+  impact: 2850, fade: 4510, end: 5000,
+} as const
 // Keyframes are in animation time. Only a zha declaration opens with a separate hand-to-table flight.
 export const YINGZHOU_WIN_MOTION = {
   self: { cinematicStart: 0, beamStart: 0, impact: 430, duration: 1500 },
-  rob: { cinematicStart: 0, beamStart: 640, impact: 540, duration: 1660 },
+  rob: { cinematicStart: 0, beamStart: ROB_KONG_BEATS.tileLands * WIN_PLAYBACK_RATE,
+    impact: ROB_KONG_BEATS.impact * WIN_PLAYBACK_RATE, duration: ROB_KONG_BEATS.end * WIN_PLAYBACK_RATE },
   indicator: { cinematicStart: 1170, beamStart: 1170, impact: 1370, duration: 2240 },
   nine: { cinematicStart: 1170, beamStart: 1170, impact: 1370, duration: 2240 },
   bloom: { cinematicStart: 0, beamStart: 560, impact: 560, duration: 1850 },

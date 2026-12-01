@@ -6,6 +6,9 @@ export const winArtwork = {
   self: { texture: 'silk', label: '自摸' },
 } as const
 export const assetUrl = (name: string) => `${import.meta.env.BASE_URL}effects/yingzhou/${name}.webp`
+export const ROB_KONG_ART = {
+  seal: 'rob-kong-seal', field: 'rob-ink-landscape', bird: 'rob-oriole', clouds: 'rob-gold-clouds',
+} as const
 export const clamp = (n: number) => Math.min(1, Math.max(0, n))
 export function ramp(t: number, from: number, to: number) {
   const k = clamp((t - from) / (to - from))
@@ -23,6 +26,7 @@ export function artwork(name: string) {
   return image
 }
 export function warmWinArtwork() {
+  for (const texture of Object.values(ROB_KONG_ART)) artwork(texture)
   for (const [kind, art] of Object.entries(winArtwork)) {
     artwork(art.texture)
     artwork('title-' + kind)
@@ -41,7 +45,7 @@ const fragments = Array.from({ length: 68 }, (_, i) => ({
   delay: (i * 17 % 96), extent: 140 + i * 47 % 310, size: 1.5 + (i * 23 % 29) / 5,
 }))
 
-export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: WinKind, ms: number, impact: number) {
+export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: Exclude<WinKind, 'rob'>, ms: number, impact: number) {
   const image = artwork(winArtwork[kind].texture)
   const charge = ramp(ms, 0, impact)
   const hit = Math.max(0, ms - impact)
@@ -89,16 +93,6 @@ export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: WinKind, ms: 
       ctx.fill()
     }
     ctx.restore()
-  } else if (kind === 'rob') {
-    const cut = ramp(ms, 45, impact)
-    ctx.save()
-    ctx.beginPath()
-    const x = -650 + cut * 1450
-    ctx.moveTo(-650, -330); ctx.lineTo(x + 150, -330)
-    ctx.lineTo(x - 160, 330); ctx.lineTo(-650, 330); ctx.closePath(); ctx.clip()
-    plate((1 - cut) * -115, 5, 890 + flash * 70, 455, .065 - cut * .08, 1)
-    ctx.restore()
-    plate(50 + release * 65, -15 - release * 18, 840, 365, -.06, flash * .75)
   } else if (kind === 'bloom') {
     plate(0, 2, 280 + charge * 465 + release * 125, 170 + charge * 290 + release * 55, -.1 + charge * .1, charge)
     plate(0, 2, 760 + release * 350, 465 + release * 190, .12 + release * .16, flash * .8)
@@ -117,7 +111,7 @@ export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: WinKind, ms: 
   // A horizontal lens glint at the strike, kept local to the title.
   if (flash > .02) {
     ctx.save()
-    ctx.scale(kind === 'rob' ? 7 : 4.8, .34)
+    ctx.scale(4.8, .34)
     const light = ctx.createRadialGradient(0, 0, 0, 0, 0, 92)
     light.addColorStop(0, `rgba(255,251,211,${.92 * flash})`)
     light.addColorStop(.22, `rgba(255,192,91,${.68 * flash})`)
@@ -133,7 +127,6 @@ export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: WinKind, ms: 
     const strength = kind === 'self' ? .64 : 1
     let x = ca * (82 + path * f.extent) * strength
     let y = sa * (42 + path * f.extent * .56) + t * t * 45
-    if (kind === 'rob') y = y * .5 - x * .35
     if (isRing && emitted < 0) {
       const a = f.angle + charge * 1.5
       x = Math.cos(a) * (363 - charge * 85); y = Math.sin(a) * (185 - charge * 32)

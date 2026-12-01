@@ -3,8 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { WinEffect } from '../../game/core/contracts/gamePort'
 import { tileName } from '../../game/core/rules/tiles'
 import type { WinKind } from '../../game/variants/yingzhou/rules'
-import { WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../game/variants/yingzhou/winMotion'
+import { ROB_KONG_BEATS, WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../game/variants/yingzhou/winMotion'
 import { assetUrl, clamp, paintWinFrame, ramp, winArtwork } from './yingzhouCinematic'
+import { createRobKongPainter } from './yingzhouRobKongCinematic'
 
 const props = defineProps<{ effect: WinEffect; kind: WinKind; label: string; winner: string;
   sourceName?: string }>()
@@ -18,10 +19,13 @@ let observer: ResizeObserver | undefined
 onMounted(() => {
   const root = layer.value!, surface = canvas.value!
   const ctx = surface.getContext('2d')
+  const rob = props.kind === 'rob'
+  const paintRob = rob && ctx ? createRobKongPainter(props.effect.tile) : null
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.4)
     surface.width = Math.max(1, Math.min(1440, Math.round(surface.clientWidth * dpr)))
-    surface.height = Math.round(surface.width * .56)
+    surface.height = rob ? Math.max(1, Math.round(surface.width * surface.clientHeight / Math.max(1, surface.clientWidth)))
+      : Math.round(surface.width * .56)
   }
   resize()
   observer = new ResizeObserver(resize)
@@ -29,21 +33,26 @@ onMounted(() => {
   const started = performance.now() - Math.max(0, Date.now() - props.effect.id)
   const { cinematicStart, impact } = YINGZHOU_WIN_MOTION[props.kind]
   const end = props.effect.duration * WIN_PLAYBACK_RATE
+  const fadeAt = rob ? ROB_KONG_BEATS.fade * WIN_PLAYBACK_RATE : end - 230
+  // The gold type follows the oriole's strike and the first rim of the shock wave.
+  const titleImpact = rob ? impact + 160 : impact
   function frame(time: number) {
-    const ms = Math.max(0, time - started) * WIN_PLAYBACK_RATE
-    const alpha = ramp(ms, cinematicStart, cinematicStart + (cinematicStart ? 115 : 95)) * (1 - ramp(ms, end - 230, end))
-    const land = ramp(ms, impact - 110, impact + 55)
-    const after = clamp((ms - impact) / 300)
+    const elapsed = Math.max(0, time - started)
+    const ms = elapsed * WIN_PLAYBACK_RATE
+    const alpha = ramp(ms, cinematicStart, cinematicStart + (cinematicStart ? 115 : 95)) * (1 - ramp(ms, fadeAt, end))
+    const land = ramp(ms, titleImpact - 110, titleImpact + 55)
+    const after = clamp((ms - titleImpact) / 300)
     const recoil = Math.sin(after * Math.PI * 2) * (1 - after) * .064
     const tilt = props.kind === 'rob' ? -11 : props.kind === 'self' ? 2 : -4
     root.style.opacity = String(alpha)
-    root.style.setProperty('--title-alpha', String(ramp(ms, impact - 135, impact - 15)))
+    root.style.setProperty('--title-alpha', String(ramp(ms, titleImpact - 135, titleImpact - 15)))
     root.style.setProperty('--title-scale', String(1 + (1 - land) * .67 + recoil))
     root.style.setProperty('--title-tilt', tilt * (1 - land) + 'deg')
     root.style.setProperty('--title-y', (1 - land) * (cinematicStart ? -36 : -22) + 'px')
-    root.style.setProperty('--glint-x', (ramp(ms, impact + 40, impact + 650) * 190 - 45) + '%')
-    root.style.setProperty('--meta-alpha', String(ramp(ms, impact + 40, impact + 260)))
-    if (ctx && ms >= cinematicStart) {
+    root.style.setProperty('--glint-x', (ramp(ms, titleImpact + 40, titleImpact + 650) * 190 - 45) + '%')
+    root.style.setProperty('--meta-alpha', String(ramp(ms, titleImpact + 40, titleImpact + 260)))
+    if (ctx && paintRob) paintRob(ctx, elapsed)
+    else if (ctx && props.kind !== 'rob' && ms >= cinematicStart) {
       ctx.setTransform(surface.width / 1000, 0, 0, surface.height / 560, 0, 0)
       ctx.clearRect(0, 0, 1000, 560)
       paintWinFrame(ctx, props.kind, ms - cinematicStart, impact - cinematicStart)
@@ -81,7 +90,6 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
   width: min(89%, 146vh, 1150px); aspect-ratio: 1000 / 560;
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
 }
-.win-cinematic[data-win-kind="rob"] .win-stage { width: min(70%, 116vh, 920px); }
 .win-stage canvas {
   width: 100%; height: 100%; display: block; mix-blend-mode: screen;
   mask-image: radial-gradient(ellipse 64% 70% at 50% 50%, black 63%, transparent 100%);
@@ -106,4 +114,14 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
 .win-byline::after { transform: rotate(180deg); }
 [data-table-theme="llm"] .win-stage canvas { filter: hue-rotate(150deg) saturate(.86); }
 [data-table-theme="rosewood"] .win-stage canvas { filter: hue-rotate(-10deg); }
+.win-cinematic[data-win-kind="rob"] { background: transparent; }
+.win-cinematic[data-win-kind="rob"] .win-stage {
+  inset: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none;
+}
+.win-cinematic[data-win-kind="rob"] canvas { height: 100%; mask-image: none; mix-blend-mode: normal; filter: none; }
+.win-cinematic[data-win-kind="rob"] .win-lettering { width: min(62%, 110vh, 1080px); top: 48%; }
+.win-cinematic[data-win-kind="rob"] .win-byline {
+  top: calc(48% + min(10vw, 18vh, 175px) + .3em);
+  font-size: clamp(14px, 1.65vw, 24px); letter-spacing: .16em;
+}
 </style>
