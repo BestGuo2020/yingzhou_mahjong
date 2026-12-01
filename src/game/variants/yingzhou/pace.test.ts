@@ -12,6 +12,7 @@ import { splitWinningTile } from '../../core/presentation/winEffect'
 import * as ai from './ai'
 import { handWaits } from './waits'
 import { HAND_REVEAL_MS } from './winMotion'
+import type { CoinMultiplier } from './coins'
 
 const held = (...faces: TileType[]) => faces.map(ordinary)
 function fixture() {
@@ -37,9 +38,10 @@ function setup(round = fixture(), voice = async (_name: string) => {}) {
   return { game, state: game.round.value!, play, paused, replay }
 }
 
-async function takeLiveKongSupplement(wall: TileType[]) {
+async function takeLiveKongSupplement(wall: TileType[], coinMultiplier: CoinMultiplier = 1) {
   const round = fixture()
   round.settings.mode = 'live'
+  round.settings.coinMultiplier = coinMultiplier
   round.wall = wall
   round.players[0].hand = held('m2','m3','m4','s3','s4','s5','p4','p5','p6','p6','east','east','east','east')
   const { game, play } = setup(round)
@@ -63,6 +65,7 @@ describe('颍州实桌沿用幺筒节奏', () => {
   it.each(['p6', 'p9'] as const)('直接报扎只展示三张普通 %s，同面标记牌留在手中', async face => {
     const round = fixture()
     round.settings.mode = 'nine'
+    round.settings.coinMultiplier = 3
     round.players[0].hand = [ordinary(face), { face, marked: true }, ordinary('m1'), ordinary(face), ordinary(face)]
     const { game, play } = setup(round)
     await vi.advanceTimersByTimeAsync(openTime)
@@ -92,6 +95,7 @@ describe('颍州实桌沿用幺筒节奏', () => {
 
   it.each([false, true])('抢补杠胡的第四张、金字重音和五秒亮牌时序，提前离桌=%s', async leaveEarly => {
     const round = fixture()
+    round.settings.coinMultiplier = 3
     round.turn = 1
     round.window = { kind: 'rob', seats: [0], tile: 'p5' }
     round.players[1].melds = [{ type: 'peng', tile: 'p5', tiles: ['p5','p5','p5'] }]
@@ -124,23 +128,25 @@ describe('颍州实桌沿用幺筒节奏', () => {
     expect(game.winEffect.value).toBeNull()
   })
 
-  it('留扎自摸报自摸，推牌落定才响倒牌声', async () => {
+  it.each([[undefined, 538, 1875], [3, 3320, 5000]] as const)('留扎自摸按本场倍率 %s 播放，推牌落定才响倒牌声', async (rate, impact, duration) => {
     const round = fixture()
     round.origin = 'draw'
+    if (rate) round.settings.coinMultiplier = rate
     round.players[0].hand = held('p3','p4','m4','m5','m6','s2','s3','s4','p6','p6','p6','south','south','p5')
     round.players[0].drawnIndex = 13
     const { game, play } = setup(round)
     await vi.advanceTimersByTimeAsync(openTime)
     expect(game.controls.value.some(action => action.kind === 'win' && action.win.kind === 'indicator')).toBe(true)
     game.play(game.controls.value.find(action => action.kind === 'win' && action.win.kind === 'self')!)
-    expect(game.winPatterns.value).toMatchObject({ tile: 'p5', duration: 5000, impactMs: 3320, winners: [{ label: '自摸' }] })
+    expect(game.winPresentation.value?.yingzhou?.coinMultiplier).toBe(rate ?? 1)
+    expect(game.winPatterns.value).toMatchObject({ tile: 'p5', duration, impactMs: impact, winners: [{ label: '自摸' }] })
     expect(play).toHaveBeenCalledWith('zimo.mp3')
     expect(play).not.toHaveBeenCalledWith('zhagang.ogg')
-    await vi.advanceTimersByTimeAsync(3319)
+    await vi.advanceTimersByTimeAsync(impact - 1)
     expect(play).not.toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
     await vi.advanceTimersByTimeAsync(1)
     expect(play).toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
-    await vi.advanceTimersByTimeAsync(1679)
+    await vi.advanceTimersByTimeAsync(duration - impact - 1)
     expect(game.revealHands.value).toBe(false)
     expect(game.winEffect.value).not.toBeNull()
     await vi.advanceTimersByTimeAsync(1)
@@ -176,7 +182,7 @@ describe('颍州实桌沿用幺筒节奏', () => {
   })
 
   it('墙尾补牌杠开，雷光汇合时响重音，满五秒才亮牌', async () => {
-    const { game, play } = await takeLiveKongSupplement(['m2','p6'])
+    const { game, play } = await takeLiveKongSupplement(['m2','p6'], 3)
     game.play(game.controls.value.find(action => action.kind === 'win')!)
     expect(game.actionCue.value).toBeNull()
     expect(game.winPatterns.value).toMatchObject({ tile: 'p6', duration: 5000, impactMs: 3430, winners: [{ label: '杠上开花' }] })

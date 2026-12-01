@@ -35,14 +35,15 @@ export function useTablePresentation(audio: TableAudio, current: () => Round | n
     const round = current()
     const win = round?.result?.win
     if (!base || !round || !win) return base
-    return { ...base, yingzhou: { kind: win.kind, revealAt: revealAt.value,
+    return { ...base, yingzhou: { kind: win.kind, coinMultiplier: round.settings.coinMultiplier ?? 1, revealAt: revealAt.value,
       zhaIndices: zhaTileIndices(win, round.players[base.winnerIndex].hand) } }
   })
   const winPatterns = computed<YaotongWinPatternCue | null>(() => {
     const effect = view.winEffect.value
-    const win = current()?.result?.win
-    if (!effect || !win) return null
-    return { ...effect, startedAt: effect.id, impactMs: winPlaybackTiming(win.kind).impact, tableFocus: true,
+    const round = current()
+    const win = round?.result?.win
+    if (!effect || !round || !win) return null
+    return { ...effect, startedAt: effect.id, impactMs: winPlaybackTiming(win.kind, round.settings.coinMultiplier).impact, tableFocus: true,
       winners: [{ seat: effect.winnerIndex, label: win.label, tier: 1 }] }
   })
 
@@ -96,7 +97,7 @@ export function useTablePresentation(audio: TableAudio, current: () => Round | n
     }
     const timeline = createSettlementTimeline({
       getWinSound: win?.kind === 'indicator' || win?.kind === 'nine' ? () => 'zhagang.ogg' : undefined,
-      winTiming: win ? winPlaybackTiming(win.kind) : undefined,
+      winTiming: win ? winPlaybackTiming(win.kind, round.settings.coinMultiplier) : undefined,
       state: { ...view, get players() { return visiblePlayers(round) } },
       clearTimers: scheduler.clear, later: scheduler.later, playSound: audio.play,
       scheduleSound(name, volume, delayMs) {

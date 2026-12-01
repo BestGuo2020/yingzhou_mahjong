@@ -792,6 +792,7 @@ function onAvatarError(entry: GamePlayer) {
       :source-index="yaotongView.multiWinIntro.sourceIndex" :theme-name="themeName"
       :compact="compactBloodFlowEffects" :reduced="prefersReducedMotion()" />
     <YingzhouWinCinematic v-if="cinematic && winEffect && winPatterns" :key="winEffect.id"
+      :coin-multiplier="cinematic.coinMultiplier"
       :source-name="players[winEffect.robbedKongPlayerIndex]?.name"
       :effect="winEffect" :kind="cinematic.kind" :label="winPatterns.winners[0].label" :winner="players[winEffect.winnerIndex].name" />
     <YaotongWinPatterns v-else-if="presentedWinPatterns" :key="`patterns-${presentedWinPatterns.id}`"

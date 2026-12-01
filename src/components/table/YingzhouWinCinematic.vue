@@ -3,15 +3,17 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { WinEffect } from '../../game/core/contracts/gamePort'
 import { tileName } from '../../game/core/rules/tiles'
 import type { WinKind } from '../../game/variants/yingzhou/rules'
-import { KONG_BLOOM_BEATS, ROB_KONG_BEATS, SELF_DRAW_BEATS, WIN_PLAYBACK_RATE, ZHA_BEATS } from '../../game/variants/yingzhou/winMotion'
+import type { CoinMultiplier } from '../../game/variants/yingzhou/coins'
+import { KONG_BLOOM_BEATS, ROB_KONG_BEATS, SELF_DRAW_BEATS, STANDARD_WIN_MOTION, WIN_PLAYBACK_RATE, ZHA_BEATS } from '../../game/variants/yingzhou/winMotion'
 import { clamp, ramp, winArtwork, winTitleUrl } from './yingzhouCinematic'
 import { createRobKongPainter } from './yingzhouRobKongCinematic'
 import { createKongBloomPainter } from './yingzhouKongBloomCinematic'
 import { createSelfDrawPainter } from './yingzhouSelfDrawCinematic'
 import { createZhaPainter } from './yingzhouZhaCinematic'
+import { paintStandardWinFrame } from './yingzhouStandardWinFrame'
 
-const props = defineProps<{ effect: WinEffect; kind: WinKind; label: string; winner: string;
-  sourceName?: string }>()
+const props = withDefaults(defineProps<{ effect: WinEffect; kind: WinKind; label: string; winner: string;
+  sourceName?: string; coinMultiplier?: CoinMultiplier }>(), { coinMultiplier: 1 })
 const layer = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const failed = ref(false)
@@ -22,37 +24,40 @@ const cutaways = {
   bloom: { paint: createKongBloomPainter, beats: KONG_BLOOM_BEATS, overscale: .32 },
   self: { paint: createSelfDrawPainter, beats: SELF_DRAW_BEATS, overscale: .28 },
 }
-const cutaway = computed(() => cutaways[props.kind])
-const isZha = computed(() => props.kind === 'indicator' || props.kind === 'nine')
-const heading = computed(() => isZha.value ? '扎杠' : props.label)
+const triple = computed(() => props.coinMultiplier === 3)
+const zhaCutaway = computed(() => triple.value && (props.kind === 'indicator' || props.kind === 'nine'))
+const heading = computed(() => zhaCutaway.value ? '扎杠' : props.label)
 const titleSrc = computed(() => winArtwork[props.kind].label === props.label && !failed.value
-  ? winTitleUrl(props.kind) : '')
+  ? winTitleUrl(props.kind, props.coinMultiplier) : '')
 let raf = 0
 let observer: ResizeObserver | undefined
 onMounted(() => {
   const root = layer.value!, surface = canvas.value!
   const ctx = surface.getContext('2d')
-  const paintCutaway = ctx && cutaway.value.paint(props.effect.tile)
+  const cutaway = triple.value ? cutaways[props.kind] : null
+  const standard = STANDARD_WIN_MOTION[props.kind]
+  const paintCutaway = ctx && cutaway?.paint(props.effect.tile)
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.4)
     surface.width = Math.max(1, Math.min(1440, Math.round(surface.clientWidth * dpr)))
-    surface.height = Math.max(1, Math.round(surface.width * surface.clientHeight / Math.max(1, surface.clientWidth)))
+    surface.height = cutaway ? Math.max(1, Math.round(surface.width * surface.clientHeight / Math.max(1, surface.clientWidth)))
+      : Math.round(surface.width * .56)
   }
   resize()
   observer = new ResizeObserver(resize)
   observer.observe(surface)
   const started = performance.now() - Math.max(0, Date.now() - props.effect.id)
   const end = props.effect.duration * WIN_PLAYBACK_RATE
-  const { beats, overscale } = cutaway.value
-  const fadeAt = beats.fade * WIN_PLAYBACK_RATE
-  const tableReturn = isZha.value ? fadeAt + 145 * WIN_PLAYBACK_RATE : fadeAt
-  // Let the impact read before bringing the gold lettering into the full-frame shot.
-  const titleImpact = beats.impact * WIN_PLAYBACK_RATE + 160
+  const start = cutaway ? 0 : standard.cinematicStart
+  const fadeAt = cutaway ? cutaway.beats.fade * WIN_PLAYBACK_RATE : end - 230
+  const tableReturn = zhaCutaway.value ? fadeAt + 145 * WIN_PLAYBACK_RATE : fadeAt
+  const titleImpact = cutaway ? cutaway.beats.impact * WIN_PLAYBACK_RATE + 160 : standard.impact
+  const overscale = cutaway?.overscale ?? .67
   function frame(time: number) {
     const elapsed = Math.max(0, time - started)
     const ms = elapsed * WIN_PLAYBACK_RATE
-    const alpha = ramp(ms, 0, 95) * (1 - ramp(ms, tableReturn, end))
-    const lettering = isZha.value ? 1 - ramp(ms, fadeAt, tableReturn) : 1
+    const alpha = ramp(ms, start, start + (start ? 115 : 95)) * (1 - ramp(ms, tableReturn, end))
+    const lettering = zhaCutaway.value ? 1 - ramp(ms, fadeAt, tableReturn) : 1
     const land = ramp(ms, titleImpact - 110, titleImpact + 55)
     const after = clamp((ms - titleImpact) / 300)
     const recoil = Math.sin(after * Math.PI * 2) * (1 - after) * .064
@@ -61,10 +66,15 @@ onMounted(() => {
     root.style.setProperty('--title-alpha', String(lettering * ramp(ms, titleImpact - 135, titleImpact - 15)))
     root.style.setProperty('--title-scale', String(1 + (1 - land) * overscale + recoil))
     root.style.setProperty('--title-tilt', tilt * (1 - land) + 'deg')
-    root.style.setProperty('--title-y', (1 - land) * -22 + 'px')
+    root.style.setProperty('--title-y', (1 - land) * (start ? -36 : -22) + 'px')
     root.style.setProperty('--glint-x', (ramp(ms, titleImpact + 40, titleImpact + 650) * 190 - 45) + '%')
     root.style.setProperty('--meta-alpha', String(lettering * ramp(ms, titleImpact + 40, titleImpact + 260)))
     if (ctx && paintCutaway) paintCutaway(ctx, elapsed)
+    else if (ctx && !cutaway && ms >= start) {
+      ctx.setTransform(surface.width / 1000, 0, 0, surface.height / 560, 0, 0)
+      ctx.clearRect(0, 0, 1000, 560)
+      paintStandardWinFrame(ctx, props.kind, ms - start, standard.impact - start)
+    }
     if (ms < end) raf = requestAnimationFrame(frame)
   }
   frame(performance.now())
@@ -73,8 +83,9 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
 </script>
 
 <template>
-  <div ref="layer" class="win-cinematic" :class="{ 'zha-cinematic': isZha }" :data-win-kind="kind" role="status"
-    :aria-label="isZha ? [winner, heading, label, '三张' + tileName(effect.tile)].join('，') : [winner, label, sourceName, tileName(effect.tile)].filter(Boolean).join('，')">
+  <div ref="layer" class="win-cinematic" :class="{ 'zha-cinematic': zhaCutaway }" :data-win-kind="kind" :data-coin-multiplier="coinMultiplier"
+    :style="{ '--word-width': (label.length * 10 + 4) + '%' }" role="status"
+    :aria-label="zhaCutaway ? [winner, heading, label, '三张' + tileName(effect.tile)].join('，') : [winner, label, sourceName, tileName(effect.tile)].filter(Boolean).join('，')">
     <div class="win-stage">
       <canvas ref="canvas" aria-hidden="true"></canvas>
       <div class="win-lettering">
@@ -84,7 +95,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
         </template>
         <b v-else>{{ heading }}</b>
       </div>
-      <div class="win-byline">{{ winner }}<template v-if="kind === 'rob' && sourceName">抢{{ sourceName }}的{{ tileName(effect.tile) }}</template><template v-else-if="isZha"><span>·</span>{{ label }}<span>·</span>三张{{ tileName(effect.tile) }}</template><template v-else><span>·</span>{{ kind === 'bloom' ? '补得' : kind === 'self' ? '摸得' : '' }}{{ tileName(effect.tile) }}</template></div>
+      <div class="win-byline">{{ winner }}<template v-if="kind === 'rob' && sourceName">抢{{ sourceName }}的{{ tileName(effect.tile) }}</template><template v-else-if="zhaCutaway"><span>·</span>{{ label }}<span>·</span>三张{{ tileName(effect.tile) }}</template><template v-else><span>·</span><template v-if="triple">{{ kind === 'bloom' ? '补得' : kind === 'self' ? '摸得' : '' }}</template>{{ tileName(effect.tile) }}</template></div>
     </div>
   </div>
 </template>
@@ -123,11 +134,25 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
   padding: .18em 1.3em; color: #fff0c8;
   background: radial-gradient(ellipse at center, #27160ce8 15%, #311e10ae 52%, transparent 75%);
 }
-.win-cinematic[data-win-kind="self"] .win-lettering { width: min(45%, 80vh, 765px); }
-.win-cinematic[data-win-kind="self"] .win-byline {
+.win-cinematic[data-coin-multiplier="3"][data-win-kind="self"] .win-lettering { width: min(45%, 80vh, 765px); }
+.win-cinematic[data-coin-multiplier="3"][data-win-kind="self"] .win-byline {
   top: calc(48% + min(18.4vw, 32.86vh) + .24em);
   padding: .15em 1.3em; color: #ffedc6;
   background: radial-gradient(ellipse at center, #1b110adb 18%, #21160ba6 51%, transparent 74%);
   text-shadow: 0 1px 3px #120c08;
 }
+[data-coin-multiplier="1"].win-cinematic {
+  background: radial-gradient(ellipse 56% 48% at center, #100b08ed 0%, #130d0bd6 27%, #11100cb3 50%, #15100955 73%, transparent 100%);
+}
+[data-coin-multiplier="1"] .win-stage {
+  inset: 50% auto auto 50%; width: min(89%, 146vh, 1150px); aspect-ratio: 1000 / 560; transform: translate(-50%, -50%);
+}
+[data-coin-multiplier="1"][data-win-kind="rob"] .win-stage { width: min(70%, 116vh, 920px); }
+[data-coin-multiplier="1"] .win-stage canvas {
+  mix-blend-mode: screen; mask-image: radial-gradient(ellipse 64% 70% at 50% 50%, black 63%, transparent 100%);
+}
+[data-coin-multiplier="1"] .win-lettering { top: 50%; width: var(--word-width); }
+[data-coin-multiplier="1"] .win-byline { top: 64%; font-size: clamp(12px, 1.55vw, 20px); letter-spacing: .12em; }
+[data-table-theme="llm"] [data-coin-multiplier="1"] .win-stage canvas { filter: hue-rotate(150deg) saturate(.86); }
+[data-table-theme="rosewood"] [data-coin-multiplier="1"] .win-stage canvas { filter: hue-rotate(-10deg); }
 </style>

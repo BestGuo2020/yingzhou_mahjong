@@ -1,4 +1,5 @@
 import { TILE_ATLASES } from './selfDrawTilePose'
+import type { CoinMultiplier } from '../../game/variants/yingzhou/coins'
 
 export const winArtwork = {
   indicator: { texture: 'ring', label: '扎亮牌' }, nine: { texture: 'ring', label: '扎九' },
@@ -6,8 +7,12 @@ export const winArtwork = {
   self: { texture: 'silk', label: '自摸' },
 } as const
 export const assetUrl = (name: string) => `${import.meta.env.BASE_URL}effects/yingzhou/${name}.webp`
-const winTitleName = (kind: string) => kind === 'indicator' || kind === 'nine' ? 'title-zha' : `title-${kind}`
-export const winTitleUrl = (kind: string) => assetUrl(winTitleName(kind))
+function winTitleName(kind: string, multiplier: CoinMultiplier) {
+  if (kind === 'indicator' || kind === 'nine') return multiplier === 3 ? 'title-zha' : `title-${kind}`
+  return multiplier === 3 ? `title-${kind}` : `title-standard-${kind}`
+}
+export const winTitleUrl = (kind: string, multiplier: CoinMultiplier) => assetUrl(winTitleName(kind, multiplier))
+const titleNames = new Set(Object.keys(winArtwork).flatMap(kind => [winTitleName(kind, 1), winTitleName(kind, 3)]))
 export const COIN_SPRITE = 'gold-coin-turn'
 export const ROB_KONG_ART = {
   seal: 'rob-kong-seal', field: 'rob-ink-landscape', bird: 'rob-oriole', clouds: 'rob-gold-clouds',
@@ -41,10 +46,8 @@ export function artwork(name: string) {
 }
 export function warmWinArtwork() {
   for (const texture of [...Object.values(ROB_KONG_ART), ...Object.values(KONG_BLOOM_ART), ...Object.values(SELF_DRAW_ART), ...Object.values(ZHA_ART), COIN_SPRITE]) artwork(texture)
-  for (const [kind, art] of Object.entries(winArtwork)) {
-    artwork(art.texture)
-    artwork(winTitleName(kind))
-  }
+  for (const art of Object.values(winArtwork)) artwork(art.texture)
+  for (const name of titleNames) artwork(name)
 }
 
 export function warmCoinPayout() {

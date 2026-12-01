@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { TileType } from '../../../game/core/contracts/types'
 import type { YingzhouWinDisplay } from '../../../game/variants/yingzhou/winMotion'
-import { ROB_KONG_BEATS, WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../../game/variants/yingzhou/winMotion'
+import { ROB_KONG_BEATS, WIN_PLAYBACK_RATE, winMotion } from '../../../game/variants/yingzhou/winMotion'
 import { TABLE_LAYOUT } from '../../../game/core/presentation/tableLayout'
 import { themePresentationByName } from '../../../theme/themePresentation'
 import type { WinEffectPresenterOptions } from './winEffectPresenter'
@@ -88,10 +88,13 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
   const palette = themePresentationByName(props.themeName).palette
   const kind = display.kind
   const isZha = display.zhaIndices.length === 3
-  const { beamStart, impact } = YINGZHOU_WIN_MOTION[kind]
+  const triple = display.coinMultiplier === 3
+  const { beamStart, impact } = winMotion(kind, display.coinMultiplier)
   const end = effect.duration * WIN_PLAYBACK_RATE
-  const beamPeak = isZha ? beamStart + 200 : kind === 'self' ? Math.max(impact, beamStart + 160) : beamStart + 160
-  const flight = { takeoffAt: ROB_KONG_BEATS.takeoff, impactAt: ROB_KONG_BEATS.tileLands, landedAt: ROB_KONG_BEATS.tileLands + 100 }
+  const beamPeak = !triple || kind === 'self' ? Math.max(impact, beamStart + 160) : beamStart + (isZha ? 200 : 160)
+  const flight = triple
+    ? { takeoffAt: ROB_KONG_BEATS.takeoff, impactAt: ROB_KONG_BEATS.tileLands, landedAt: ROB_KONG_BEATS.tileLands + 100 }
+    : { takeoffAt: 0, impactAt: impact, landedAt: impact + 100 }
   const targets = tiles.map(tile => ({ x: tile.position.x, y: tile.position.y, z: tile.position.z, rotation: anchor.rotation }))
   const stage = THREE.MathUtils.smoothstep
   const still = effect.reducedMotion
@@ -126,17 +129,20 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
     setBeamStrength?.(stage(ms, beamStart, beamPeak) * (1 - stage(ms, end - 350, end)))
     const source = sources[0]
     if (motion && kind === 'rob' && source) {
-      const pose = sampleWinningTileFlight(source, anchor, flight, elapsed)
+      const flightTime = triple ? elapsed : ms
+      const pose = sampleWinningTileFlight(source, anchor, flight, flightTime)
       tiles[0].position.set(pose.x, pose.y, pose.z)
       tiles[0].rotation.y = pose.rotation
-      tiles[0].scale.setScalar(1 + .38 * Math.sin(pose.progress * Math.PI))
+      tiles[0].scale.setScalar(triple ? 1 + .38 * Math.sin(pose.progress * Math.PI) : pose.scale)
       flecks.forEach((sprite, index) => {
-        const lag = (index + 1) * 20
-        const trace = sampleWinningTileFlight(source, anchor, flight, elapsed - lag)
+        const lag = (index + 1) * (triple ? 20 : 15)
+        const trace = sampleWinningTileFlight(source, anchor, flight, flightTime - lag)
         sprite.position.set(trace.x, trace.y + .18, trace.z)
         sprite.scale.setScalar(.37 - index * .035)
-        sprite.material.opacity = .72 * (1 - index / 8) * stage(elapsed - lag, flight.takeoffAt, flight.takeoffAt + 65)
-          * (1 - stage(elapsed, flight.impactAt, flight.landedAt))
+        const trail = triple
+          ? stage(elapsed - lag, flight.takeoffAt, flight.takeoffAt + 65) * (1 - stage(elapsed, flight.impactAt, flight.landedAt))
+          : Number(ms > lag) * (1 - stage(ms, impact, impact + 110))
+        sprite.material.opacity = .72 * (1 - index / 8) * trail
       })
     } else if (motion && isZha) {
       tiles.forEach((tile, index) => {
@@ -144,9 +150,9 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
         const spark = flecks[index]
         spark.position.copy(tile.position)
         spark.position.y += .32
-        const airborne = stage(ms, index * 140, index * 140 + 160) * (1 - stage(ms, beamStart - 210, beamStart))
+        const airborne = triple ? stage(ms, index * 140, index * 140 + 160) * (1 - stage(ms, beamStart - 210, beamStart)) : 0
         const impactGlow = stage(ms, beamPeak - 60, beamPeak) * (1 - stage(ms, beamPeak, beamPeak + 380))
-        spark.scale.setScalar(1.1 + .3 * airborne + .7 * impactGlow)
+        spark.scale.setScalar(triple ? 1.1 + .3 * airborne + .7 * impactGlow : 1.4 + .4 * impactGlow)
         spark.material.opacity = airborne * .26 + impactGlow * .48
       })
       if (ring) {

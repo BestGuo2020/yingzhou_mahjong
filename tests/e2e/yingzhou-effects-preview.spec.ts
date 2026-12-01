@@ -69,13 +69,17 @@ for (const { device, viewport, mobile } of [
   })
 }
 
-test('从大厅逐一重播五种胡法，实桌动作字和胡牌位都可见', async ({ page }) => {
+test('从大厅切换普通场与三倍场，五种胡法分别按原版和五秒新版亮牌', async ({ page }) => {
   // 实桌渲染与截图使用浏览器，演出进度由页面时钟控制。
   test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/?theme=jade')
-  await page.getByRole('link', { name: '特效预览 →' }).click({ timeout: 35_000 })
+  const preview = page.getByRole('link', { name: '特效预览 →' })
+  await page.getByRole('button', { name: '三倍场', exact: true }).click({ timeout: 35_000 })
+  await expect(preview).toHaveAttribute('href', /coins=3/)
+  await page.getByRole('button', { name: '普通场', exact: true }).click()
+  await preview.click()
   const controls = page.getByRole('navigation', { name: '特效预览' })
   const hud = page.locator('.game-table-hud')
   await expect(controls.getByRole('button', { name: '扎杠' })).toBeEnabled({ timeout: 30_000 })
@@ -84,13 +88,41 @@ test('从大厅逐一重播五种胡法，实桌动作字和胡牌位都可见',
   const now = Date.now()
   await page.clock.install({ time: new Date(now) })
   await page.clock.pauseAt(new Date(now + 500))
+  const tier = controls.getByRole('button', { name: '三倍场', exact: true })
+  await expect(tier).toHaveAttribute('aria-pressed', 'false')
+  for (const [action, title, frame, duration] of [
+    ['扎杠', '扎亮牌', 1890, 2800], ['扎九', '扎九', 1890, 2800], ['抢杠', '抢补杠胡', 850, 2075],
+    ['杠开', '杠上开花', 875, 2313], ['自摸', '自摸', 715, 1875],
+  ] as const) {
+    await controls.getByRole('button', { name: action, exact: true }).click({ force: true })
+    await page.clock.fastForward(350)
+    const effect = hud.locator('.win-cinematic')
+    await expect(effect).toHaveAttribute('data-coin-multiplier', '1')
+    await page.clock.fastForward(180)
+    await page.clock.runFor(32)
+    if (action === '扎杠' || action === '扎九') await expect(effect).toHaveCSS('opacity', '0')
+    await page.clock.fastForward(frame - 212 - 32)
+    await page.clock.runFor(32)
+    await expect(effect.getByRole('img', { name: title, exact: true })).toBeInViewport()
+    await expect(effect.locator('.win-stage canvas')).toHaveCSS('mix-blend-mode', 'screen')
+    expect(await effect.locator('canvas').evaluate(canvas =>
+      canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v > 100)
+    )).toBe(true)
+    await test.info().attach('普通场-' + title, { body: await page.screenshot(), contentType: 'image/png' })
+    await page.clock.fastForward(duration - frame - 1)
+    await expect(hud).toHaveAttribute('data-phase', 'win-effect')
+    await page.clock.fastForward(1)
+    await expect(hud).toHaveAttribute('data-phase', 'revealing')
+  }
+  await tier.click({ force: true })
+  await expect(tier).toHaveAttribute('aria-pressed', 'true')
   for (const [action, title, frame, beforeImpact] of [
     ['扎杠', '扎杠', 4290, 3790], ['扎九', '扎杠', 4290, 3790], ['抢杠', '抢补杠胡', 3250, 2800],
     ['杠开', '杠上开花', 3890, 3390], ['自摸', '自摸', 3810, 3280],
   ] as const) {
     await controls.getByRole('button', { name: action }).click({ force: true })
     await page.clock.fastForward(350)
-    await expect(hud.locator('.win-cinematic')).toBeAttached()
+    await expect(hud.locator('.win-cinematic')).toHaveAttribute('data-coin-multiplier', '3')
     const isZha = action === '扎杠' || action === '扎九'
     await expect(hud.locator('.hand-tile-slot.in-flight')).toHaveCount(isZha ? 3 : 0)
     await page.clock.fastForward(180)
@@ -155,6 +187,11 @@ test('从大厅逐一重播五种胡法，实桌动作字和胡牌位都可见',
       await expect(hud.locator('.hand-rack .hand-tile-slot').first()).toHaveCSS('animation-duration', '0.3s')
     }
   }
+  await tier.click({ force: true })
+  await page.clock.fastForward(350)
+  await expect(hud.locator('.win-cinematic')).toHaveAttribute('data-coin-multiplier', '1')
+  await page.clock.fastForward(1875)
+  await expect(hud).toHaveAttribute('data-phase', 'revealing')
   expect(errors).toEqual([])
 })
 

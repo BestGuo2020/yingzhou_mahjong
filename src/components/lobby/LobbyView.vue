@@ -48,7 +48,7 @@ const androidDownloadUrl = import.meta.env.DEV
           <b>开始对局</b><span>{{ MODES[settings.mode].name }} · 底金 {{ settings.coinMultiplier === 3 ? '300万' : '100万' }}</span>
         </button>
         <div class="lobby-links">
-          <a v-if="showEffectsPreview" class="text-button effects-link" :href="'?preview=win-effects&theme=' + themeName">特效预览 →</a>
+          <a v-if="showEffectsPreview" class="text-button effects-link" :href="'?preview=win-effects&theme=' + themeName + (settings.coinMultiplier === 3 ? '&coins=3' : '')">特效预览 →</a>
           <button type="button" class="text-button" data-action-role="light" @click="emit('openStats')">我的战绩 →</button>
           <button type="button" class="text-button" data-action-role="light" data-testid="open-replay" @click="emit('openReplay')">对局回放 →</button>
           <button type="button" class="text-button" data-action-role="light" @click="emit('openRules')">游戏规则 →</button>
