@@ -84,8 +84,9 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
   const now = Date.now()
   await page.clock.install({ time: new Date(now) })
   await page.clock.pauseAt(new Date(now + 500))
-  for (const [action, title, frame] of [
-    ['扎杠', '扎亮牌', 1890], ['抢杠', '抢补杠胡', 3250], ['杠开', '杠上开花', 3890], ['自摸', '自摸', 715],
+  for (const [action, title, frame, beforeImpact] of [
+    ['扎杠', '扎亮牌', 1890, null], ['抢杠', '抢补杠胡', 3250, 2800],
+    ['杠开', '杠上开花', 3890, 3390], ['自摸', '自摸', 3810, 3280],
   ] as const) {
     await controls.getByRole('button', { name: action }).click({ force: true })
     await page.clock.fastForward(350)
@@ -98,9 +99,7 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
     else expect(opacity).toBeGreaterThan(.9)
     let elapsed = 212
     if (action === '抢杠') await expect(hud.locator('.rob-source-tag')).toHaveCount(0)
-    if (action === '抢杠' || action === '杠开') {
-      // 黄雀俯冲、杠开穿环时分别留出完整画面，再进动作字。
-      const beforeImpact = action === '抢杠' ? 2800 : 3390
+    if (beforeImpact !== null) {
       await page.clock.fastForward(beforeImpact - elapsed - 32)
       await page.clock.runFor(32)
       await expect(hud.locator('.win-lettering')).toHaveCSS('opacity', '0')
@@ -119,8 +118,9 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
     await expect(hud.locator('canvas[data-win-effect-seats]')).toHaveAttribute('data-win-effect-seats', '[0]')
     if (action === '抢杠') await expect(hud.locator('.win-byline')).toHaveText('你抢上家的五筒')
     if (action === '杠开') await expect(hud.locator('.win-byline')).toHaveText('你·补得六筒')
+    if (action === '自摸') await expect(hud.locator('.win-byline')).toHaveText('你·摸得五筒')
     await test.info().attach(title, { body: await page.screenshot(), contentType: 'image/png' })
-    if (action === '抢杠' || action === '杠开') {
+    if (beforeImpact !== null) {
       await page.clock.fastForward(4999 - frame)
       await expect(hud).toHaveAttribute('data-phase', 'win-effect')
       await page.clock.fastForward(1)
@@ -128,7 +128,6 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
       await expect(hud.locator('.win-cinematic')).toHaveCount(0)
     }
     if (action === '自摸') {
-      await page.clock.fastForward(1200)
       await expect(hud.locator('.hand-rack')).toHaveClass(/yingzhou-tip/)
       await expect(hud.locator('.hand-rack .hand-tile-slot').first()).toHaveCSS('animation-duration', '0.3s')
     }
@@ -136,7 +135,7 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
   expect(errors).toEqual([])
 })
 
-test('减少动态效果时显示抢杠双方与杠开静态胡法', async ({ page }) => {
+test('减少动态效果时显示抢杠双方、杠开与自摸静态胡法', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/?preview=win-effects&effect=rob')
   const hud = page.locator('.game-table-hud')
@@ -148,10 +147,12 @@ test('减少动态效果时显示抢杠双方与杠开静态胡法', async ({ pa
   await page.clock.fastForward(350)
   await expect(hud.locator('.win-detail')).toHaveText('你抢上家的五筒')
   await expect(hud.locator('.win-cinematic')).toHaveCount(0)
-  await page.getByRole('button', { name: '杠开', exact: true }).click({ force: true })
-  await page.clock.fastForward(350)
-  await expect(hud.locator('.yaotong-win-patterns')).toContainText('杠上开花')
-  await expect(hud.locator('.win-cinematic')).toHaveCount(0)
-  await page.clock.fastForward(420)
-  await expect(hud).toHaveAttribute('data-phase', 'revealing')
+  for (const [action, label] of [['杠开', '杠上开花'], ['自摸', '自摸']]) {
+    await page.getByRole('button', { name: action, exact: true }).click({ force: true })
+    await page.clock.fastForward(350)
+    await expect(hud.locator('.yaotong-win-patterns')).toContainText(label)
+    await expect(hud.locator('.win-cinematic')).toHaveCount(0)
+    await page.clock.fastForward(420)
+    await expect(hud).toHaveAttribute('data-phase', 'revealing')
+  }
 })

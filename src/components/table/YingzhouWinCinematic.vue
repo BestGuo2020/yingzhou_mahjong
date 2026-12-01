@@ -3,10 +3,11 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { WinEffect } from '../../game/core/contracts/gamePort'
 import { tileName } from '../../game/core/rules/tiles'
 import type { WinKind } from '../../game/variants/yingzhou/rules'
-import { KONG_BLOOM_BEATS, ROB_KONG_BEATS, WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../game/variants/yingzhou/winMotion'
-import { assetUrl, clamp, paintWinFrame, ramp, winArtwork } from './yingzhouCinematic'
+import { KONG_BLOOM_BEATS, ROB_KONG_BEATS, SELF_DRAW_BEATS, WIN_PLAYBACK_RATE, YINGZHOU_WIN_MOTION } from '../../game/variants/yingzhou/winMotion'
+import { assetUrl, clamp, paintZhaFrame, ramp, winArtwork } from './yingzhouCinematic'
 import { createRobKongPainter } from './yingzhouRobKongCinematic'
 import { createKongBloomPainter } from './yingzhouKongBloomCinematic'
+import { createSelfDrawPainter } from './yingzhouSelfDrawCinematic'
 
 const props = defineProps<{ effect: WinEffect; kind: WinKind; label: string; winner: string;
   sourceName?: string }>()
@@ -14,10 +15,11 @@ const layer = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const failed = ref(false)
 const cutaways = {
-  rob: { paint: createRobKongPainter, beats: ROB_KONG_BEATS },
-  bloom: { paint: createKongBloomPainter, beats: KONG_BLOOM_BEATS },
+  rob: { paint: createRobKongPainter, beats: ROB_KONG_BEATS, overscale: .67 },
+  bloom: { paint: createKongBloomPainter, beats: KONG_BLOOM_BEATS, overscale: .32 },
+  self: { paint: createSelfDrawPainter, beats: SELF_DRAW_BEATS, overscale: .28 },
 }
-const cutaway = computed(() => props.kind === 'rob' || props.kind === 'bloom' ? cutaways[props.kind] : null)
+const cutaway = computed(() => props.kind === 'indicator' || props.kind === 'nine' ? null : cutaways[props.kind])
 const titleSrc = computed(() => winArtwork[props.kind].label === props.label && !failed.value
   ? assetUrl('title-' + props.kind) : '')
 let raf = 0
@@ -42,7 +44,7 @@ onMounted(() => {
   const fadeAt = beats ? beats.fade * WIN_PLAYBACK_RATE : end - 230
   // Let the impact read before bringing the gold lettering into the full-frame shot.
   const titleImpact = beats ? impact + 160 : impact
-  const titleOverscale = props.kind === 'bloom' ? .32 : .67
+  const titleOverscale = cutaway.value?.overscale ?? .67
   function frame(time: number) {
     const elapsed = Math.max(0, time - started)
     const ms = elapsed * WIN_PLAYBACK_RATE
@@ -59,10 +61,10 @@ onMounted(() => {
     root.style.setProperty('--glint-x', (ramp(ms, titleImpact + 40, titleImpact + 650) * 190 - 45) + '%')
     root.style.setProperty('--meta-alpha', String(ramp(ms, titleImpact + 40, titleImpact + 260)))
     if (ctx && paintCutaway) paintCutaway(ctx, elapsed)
-    else if (ctx && props.kind !== 'rob' && props.kind !== 'bloom' && ms >= cinematicStart) {
+    else if (ctx && (props.kind === 'indicator' || props.kind === 'nine') && ms >= cinematicStart) {
       ctx.setTransform(surface.width / 1000, 0, 0, surface.height / 560, 0, 0)
       ctx.clearRect(0, 0, 1000, 560)
-      paintWinFrame(ctx, props.kind, ms - cinematicStart, impact - cinematicStart)
+      paintZhaFrame(ctx, props.kind, ms - cinematicStart, impact - cinematicStart)
     }
     if (ms < end) raf = requestAnimationFrame(frame)
   }
@@ -83,7 +85,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
         </template>
         <b v-else>{{ label }}</b>
       </div>
-      <div class="win-byline">{{ winner }}<template v-if="kind === 'rob' && sourceName">抢{{ sourceName }}的{{ tileName(effect.tile) }}</template><template v-else><span>·</span>{{ kind === 'bloom' ? '补得' : '' }}{{ tileName(effect.tile) }}</template></div>
+      <div class="win-byline">{{ winner }}<template v-if="kind === 'rob' && sourceName">抢{{ sourceName }}的{{ tileName(effect.tile) }}</template><template v-else><span>·</span>{{ kind === 'bloom' ? '补得' : kind === 'self' ? '摸得' : '' }}{{ tileName(effect.tile) }}</template></div>
     </div>
   </div>
 </template>
@@ -130,5 +132,12 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
 .win-cinematic.full-frame .win-byline {
   top: calc(48% + min(10vw, 18vh, 175px) + .3em);
   font-size: clamp(14px, 1.65vw, 24px); letter-spacing: .16em;
+}
+.win-cinematic[data-win-kind="self"] .win-lettering { width: min(45%, 80vh, 765px); }
+.win-cinematic[data-win-kind="self"] .win-byline {
+  top: calc(48% + min(18.4vw, 32.86vh) + .24em);
+  padding: .15em 1.3em; color: #ffedc6;
+  background: radial-gradient(ellipse at center, #1b110adb 18%, #21160ba6 51%, transparent 74%);
+  text-shadow: 0 1px 3px #120c08;
 }
 </style>
