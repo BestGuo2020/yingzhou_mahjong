@@ -98,7 +98,35 @@ test('从大厅逐一重播五种胡法，实桌动作字和胡牌位都可见',
     const opacity = await hud.locator('.win-cinematic').evaluate(el => Number(getComputedStyle(el).opacity))
     expect(opacity).toBeGreaterThan(.9)
     if (action === '抢杠') await expect(hud.locator('.rob-source-tag')).toHaveCount(0)
-    await page.clock.fastForward(beforeImpact - 212 - 32)
+    let elapsed = 212
+    if (action === '自摸') {
+      // At the edge-on turn, measure the fallen ivory wall and the lifted tile in the actual composited shot.
+      await page.clock.fastForward(1600 - elapsed - 32)
+      await page.clock.runFor(32)
+      elapsed = 1600
+      const [wall, edge] = await hud.locator('.win-stage canvas').evaluate(element => {
+        const canvas = element as HTMLCanvasElement
+        const { width, height } = canvas, unit = Math.min(width / 1000, height / 560)
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
+        function thickness(x: number, y: number, dx: number, dy: number, length: number, includeJade: boolean) {
+          let run = 0, longest = 0
+          for (let i = 0; i < length * unit; i++) {
+            const col = Math.round(width / 2 + x * unit + i * dx), row = Math.round(height / 2 + y * unit + i * dy)
+            const offset = 4 * (row * width + col)
+            const r = data[offset], g = data[offset + 1], b = data[offset + 2]
+            const ivory = r > 155 && g > 145 && b > 122 && r - b < 65 && r - g < 36
+            const jade = g > 68 && g > r * 1.28 && g > b * 1.12
+            run = ivory || (includeJade && jade) ? run + 1 : 0
+            longest = Math.max(longest, run)
+          }
+          return longest / unit
+        }
+        return [thickness(-330, 14, 0, 1, 122, false), thickness(100, -49, 1, 0, 220, true)]
+      })
+      expect(wall).toBeGreaterThan(25)
+      expect(edge).toBeGreaterThan(48)
+    }
+    await page.clock.fastForward(beforeImpact - elapsed - 32)
     await page.clock.runFor(32)
     await expect(hud.locator('.win-lettering')).toHaveCSS('opacity', '0')
     await page.clock.fastForward(frame - beforeImpact - 32)

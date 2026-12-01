@@ -12,6 +12,7 @@ import { createAdaptiveQualityController, parseQualityOverride, QUALITY_LEVELS }
 import { createDicePresenter } from './table/three/dicePresenter'
 import { createPerfHud } from './table/three/perfHud'
 import { createStaticTableScene } from './table/three/staticTableScene'
+import { TILE_BASE, TILE_CAP } from './table/three/tableTileBody'
 import {
   DEFAULT_TABLE_SCENE_PROFILE,
   applyDirectionalShadowProfile,
@@ -216,13 +217,13 @@ function makeTableTile(topMaterial) {
   const bottom = scene.userData.tileBottom
   const back = scene.userData.backMaterial
   const base = new THREE.Mesh(scene.userData.tileBaseGeometry, [green, green, green, back, green, green])
-  base.position.y = -.06
+  base.position.y = TILE_BASE.y
   base.castShadow = true
   base.receiveShadow = true
   tile.add(base)
 
   const cap = new THREE.Mesh(scene.userData.tileCapGeometry, [white, white, topMaterial, bottom, white, white])
-  cap.position.y = .13
+  cap.position.y = TILE_CAP.y
   cap.castShadow = true
   cap.receiveShadow = true
   tile.add(cap)

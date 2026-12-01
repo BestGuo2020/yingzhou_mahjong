@@ -1,7 +1,7 @@
 import type { TileType } from '../../game/core/contracts/types'
-import { preloadedTileImages } from '../../game/core/presentation/tileAssets'
 import { SELF_DRAW_BEATS as beat } from '../../game/variants/yingzhou/winMotion'
-import { artwork, clamp, COIN_SPRITE, KONG_BLOOM_ART, ramp, SELF_DRAW_ART, winArtwork } from './yingzhouCinematic'
+import { artwork, clamp, COIN_SPRITE, ramp, SELF_DRAW_ART, winArtwork } from './yingzhouCinematic'
+import { createSelfDrawTiles } from './selfDrawTiles'
 
 type Brush = CanvasRenderingContext2D
 const tau = Math.PI * 2
@@ -31,34 +31,19 @@ function frontClouds(image: HTMLImageElement) {
 // The fingertips and the six hinges use the same horizontal positions and contact times.
 const pitch = 85
 const drawnX = 3 * pitch + 20
-function paintRack(ctx: Brush, back: HTMLImageElement, floor: number, ms: number) {
+function paintRack(ctx: Brush, drawTile: ReturnType<typeof createSelfDrawTiles>, floor: number, ms: number) {
   const swept = (drawnX + 3 * pitch) * ramp(ms, beat.touch, beat.turn)
   for (let i = 0; i < 6; i++) {
     const tip = ramp(swept, i * pitch, i * pitch + 100)
-    const angle = tip * Math.PI / 2
-    const depth = 14 * Math.sin(angle)
-    const height = 123 * Math.cos(angle) + 36 * Math.sin(angle)
-    ctx.save()
-    ctx.translate((i - 3) * pitch + (i - 2.5) * 10 * tip, floor + Math.abs(i - 2.5) * 3 * tip)
-    ctx.rotate((i - 2.5) * .074 * tip)
-    ctx.save()
-    ctx.scale(1, -.48); ctx.globalAlpha *= .13
-    ctx.drawImage(back, -44, -height - depth, 88, height)
-    ctx.restore()
-    if (depth > .1) {
-      const side = ctx.createLinearGradient(0, -depth, 0, 0)
-      side.addColorStop(0, '#fff0c8'); side.addColorStop(.72, '#d2b387'); side.addColorStop(1, '#79604b')
-      ctx.fillStyle = side; ctx.beginPath(); ctx.roundRect(-41, -depth - 5, 82, depth + 5, 4); ctx.fill()
-    }
-    ctx.drawImage(back, -44, -height - depth, 88, height)
-    ctx.restore()
+    const x = (i - 3) * pitch + (i - 2.5) * 16 * tip
+    drawTile(ctx, 'rack', tip, x, floor + Math.abs(i - 2.5) * 2 * tip, 82)
   }
 }
 
 function paintHand(ctx: Brush, hand: HTMLImageElement, w: number, floor: number, ms: number) {
   const arrive = ramp(ms, 550, beat.touch)
   const sweep = ramp(ms, beat.touch, beat.turn)
-  const lift = ramp(ms, beat.turn + 30, beat.faceUp + 140)
+  const lift = ramp(ms, beat.turn + 5, beat.faceUp + 90)
   if (!arrive || lift === 1) return
   const x = -w * .59 + (w * .59 - 3 * pitch) * arrive + (drawnX + 3 * pitch) * sweep - 106 * lift
   const y = floor - 120 - 108 * (1 - arrive) + 24 * sweep - 320 * lift
@@ -69,25 +54,16 @@ function paintHand(ctx: Brush, hand: HTMLImageElement, w: number, floor: number,
   ctx.restore()
 }
 
-function paintDrawnTile(ctx: Brush, back: HTMLImageElement, shell: HTMLImageElement, face: HTMLImageElement, floor: number, ms: number) {
+function paintDrawnTile(ctx: Brush, drawTile: ReturnType<typeof createSelfDrawTiles>, floor: number, ms: number) {
   const turn = ramp(ms, beat.turn - 45, beat.faceUp + 30)
   const slide = ramp(ms, beat.turn - 65, beat.faceUp + 212)
   const release = ramp(ms, beat.ascent + 90, beat.dragons + 310)
   if (release === 1) return
-  const cosine = Math.cos(turn * Math.PI)
-  const w = (88 + 52 * slide) * (1 - .65 * release), h = w * 1.4
+  const width = (82 + 50 * slide) * (1 - .65 * release)
+  const lift = 124 * slide + 85 * Math.sin(slide * Math.PI)
   ctx.save()
-  ctx.translate(drawnX * (1 - slide), floor - h / 2 - 17 * slide - 41 * Math.sin(slide * Math.PI))
-  ctx.rotate(-.11 * Math.sin(slide * Math.PI))
-  ctx.scale(.11 + .89 * Math.abs(cosine), 1)
   ctx.globalAlpha *= 1 - release
-  ctx.drawImage(cosine > 0 ? back : shell, -w / 2, -h / 2, w, h)
-  if (cosine <= 0) {
-    const scale = Math.min(.66 * w / face.naturalWidth, .68 * h / face.naturalHeight)
-    ctx.globalCompositeOperation = 'multiply'
-    ctx.drawImage(face, -w * .025 - face.naturalWidth * scale / 2, -face.naturalHeight * scale / 2,
-      face.naturalWidth * scale, face.naturalHeight * scale)
-  }
+  drawTile(ctx, 'draw', turn, drawnX * (1 - slide), floor, width, lift)
   ctx.restore()
 }
 
@@ -221,8 +197,8 @@ function paintCrest(ctx: Brush, disc: HTMLImageElement | undefined, h: number, m
 }
 
 export function createSelfDrawPainter(winningTile: TileType) {
-  const face = preloadedTileImages().get(winningTile), shell = artwork(KONG_BLOOM_ART.tile)
-  const back = artwork(SELF_DRAW_ART.back), hand = artwork(SELF_DRAW_ART.hand), table = artwork(SELF_DRAW_ART.table)
+  const drawTile = createSelfDrawTiles(winningTile)
+  const hand = artwork(SELF_DRAW_ART.hand), table = artwork(SELF_DRAW_ART.table)
   const sky = artwork(SELF_DRAW_ART.clouds), gold = artwork(SELF_DRAW_ART.goldDragon), pearl = artwork(SELF_DRAW_ART.pearlDragon)
   const disc = artwork(SELF_DRAW_ART.disc), coin = artwork(COIN_SPRITE), silk = artwork(winArtwork.self.texture)
   let mist: HTMLCanvasElement | null = null
@@ -244,22 +220,22 @@ export function createSelfDrawPainter(winningTile: TileType) {
       backdrop(ctx, sky, w, h, skyZoom)
     }
     ctx.globalAlpha = 1
-    if (back?.naturalWidth && cloud < 1) {
+    if (cloud < 1) {
       ctx.save()
       ctx.scale(1 + .072 * push, 1 + .072 * push)
       ctx.globalAlpha = enter * (1 - cloud)
-      paintRack(ctx, back, floor, ms)
+      paintRack(ctx, drawTile, floor, ms)
       ctx.restore()
     }
     if (ms > beat.ascent - 140 && ms < beat.impact + 165) {
       shaft ??= columnTexture(silk)
       paintColumn(ctx, shaft, floor, h, ms)
     }
-    if (back?.naturalWidth && shell?.naturalWidth && face?.naturalWidth) {
+    if (ms < beat.dragons + 310) {
       ctx.save()
       ctx.scale(1 + .072 * push, 1 + .072 * push)
       ctx.globalAlpha = enter
-      paintDrawnTile(ctx, back, shell, face, floor, ms)
+      paintDrawnTile(ctx, drawTile, floor, ms)
       if (hand?.naturalWidth) paintHand(ctx, hand, w, floor, ms)
       ctx.restore()
     }

@@ -7,6 +7,7 @@ import type { TileType } from '../../../game/core/contracts/types'
 import { defaultTableTheme } from './tableTheme'
 import type { TableTheme } from './tableTheme'
 import { tableLiftSlots } from './tableLiftSlots'
+import { TILE_BASE, TILE_CAP } from './tableTileBody'
 
 /** 牌体材质：写实档用 PBR，二次元档用 Toon（cel）。 */
 type TileMaterial = THREE.MeshPhysicalMaterial | THREE.MeshToonMaterial
@@ -542,7 +543,7 @@ function makeDimmedHorseTile(tile: TileType) {
     dimmedClone(scene.userData.faceSide), dimmedClone(scene.userData.backMaterial),
     dimmedClone(scene.userData.faceSide), dimmedClone(scene.userData.faceSide),
   ])
-  base.position.y = -.06
+  base.position.y = TILE_BASE.y
   base.castShadow = Boolean(theme.tileGeometry)
   base.receiveShadow = Boolean(theme.tileGeometry)
   tileObj.add(base)
@@ -551,7 +552,7 @@ function makeDimmedHorseTile(tile: TileType) {
     makeDimmedFaceMaterial(tile), dimmedClone(scene.userData.tileBottom),
     dimmedClone(scene.userData.tileSide), dimmedClone(scene.userData.tileSide),
   ])
-  cap.position.y = .13
+  cap.position.y = TILE_CAP.y
   cap.castShadow = Boolean(theme.tileGeometry)
   cap.receiveShadow = Boolean(theme.tileGeometry)
   tileObj.add(cap)
@@ -893,10 +894,10 @@ function addTable() {
   scene.userData.discardHighlightGeometry = own(new RoundedBoxGeometry(.76, .045, 1.02, 2, .02))
   // 牌体几何由整桌共享，避免每次手牌、牌河更新时重复构建和销毁圆角网格。
   // 绿色牌背层略微内收，白色正面层形成完整外轮廓。
-  const tileGeometry = theme.tileGeometry ?? { segments: 6, baseRadius: .07, capRadius: .072 }
+  const tileGeometry = theme.tileGeometry ?? { segments: 6, baseRadius: TILE_BASE.radius, capRadius: TILE_CAP.radius }
   // 圆角盒原本为每个三角形重复存储顶点。保留法线和 UV 的接缝，共享相同顶点给颜色和阴影通道。
-  scene.userData.tileBaseGeometry = own(mergeVertices(new RoundedBoxGeometry(.68, .22, .94, tileGeometry.segments, tileGeometry.baseRadius), 1e-6))
-  scene.userData.tileCapGeometry = own(mergeVertices(new RoundedBoxGeometry(.69, .34, .95, tileGeometry.segments, tileGeometry.capRadius), 1e-6))
+  scene.userData.tileBaseGeometry = own(mergeVertices(new RoundedBoxGeometry(TILE_BASE.width, TILE_BASE.height, TILE_BASE.length, tileGeometry.segments, tileGeometry.baseRadius), 1e-6))
+  scene.userData.tileCapGeometry = own(mergeVertices(new RoundedBoxGeometry(TILE_CAP.width, TILE_CAP.height, TILE_CAP.length, tileGeometry.segments, tileGeometry.capRadius), 1e-6))
   // 背面使用槽 3，正面层的牌面另用槽 2；同材质的各侧面可以一次提交。
   for (const group of scene.userData.tileBaseGeometry.groups) if (group.materialIndex !== 3) group.materialIndex = 0
   for (const group of scene.userData.tileCapGeometry.groups) if (group.materialIndex !== 2 && group.materialIndex !== 3) group.materialIndex = 0

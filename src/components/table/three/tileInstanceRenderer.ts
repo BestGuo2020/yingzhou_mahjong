@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { TileType } from '../../../game/core/contracts/types'
 import type { TileMarker } from './tileMarker'
+import { TILE_BASE, TILE_CAP } from './tableTileBody'
 
 interface TileInstanceRendererOptions {
   capacity?: number
@@ -20,8 +21,8 @@ interface TileInstanceRendererOptions {
   contactShadowY?: number
 }
 
-const TILE_BASE_OFFSET = new THREE.Matrix4().makeTranslation(0, -.06, 0)
-const TILE_CAP_OFFSET = new THREE.Matrix4().makeTranslation(0, .13, 0)
+const TILE_BASE_OFFSET = new THREE.Matrix4().makeTranslation(0, TILE_BASE.y, 0)
+const TILE_CAP_OFFSET = new THREE.Matrix4().makeTranslation(0, TILE_CAP.y, 0)
 const STICKER_WIDTH = .43
 const STICKER_DEPTH = .24
 export const CONTACT_SHADOW_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0))

@@ -1,3 +1,5 @@
+import { TILE_ATLASES } from './selfDrawTilePose'
+
 export const winArtwork = {
   indicator: { texture: 'ring', label: '扎亮牌' }, nine: { texture: 'ring', label: '扎九' },
   rob: { texture: 'slash', label: '抢补杠胡' }, bloom: { texture: 'shock', label: '杠上开花' },
@@ -16,6 +18,7 @@ export const KONG_BLOOM_ART = {
 export const SELF_DRAW_ART = {
   table: 'self-lacquer', back: 'self-tile-back', hand: 'self-hand', clouds: 'self-clouds',
   goldDragon: 'self-dragon-gold', pearlDragon: 'self-dragon-pearl', disc: 'self-bronze-disc',
+  rack: TILE_ATLASES.rack.name, draw: TILE_ATLASES.draw.name,
 } as const
 export const ZHA_ART = {
   hall: 'zha-cloud-hall', statue: 'zha-statue', bank: 'zha-cloud-bank', wheel: 'zha-wheel', light: 'zha-pearl-light',
