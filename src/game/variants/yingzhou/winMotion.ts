@@ -6,6 +6,10 @@ export const ROB_KONG_BEATS = {
   takeoff: 820, cut: 1120, tileLands: 1430, painting: 1710, dive: 2130,
   impact: 2850, fade: 4510, end: 5000,
 } as const
+// The supplement settles on the real table before the gold ring charges and the title strikes.
+export const KONG_BLOOM_BEATS = {
+  tileLands: 700, charge: 1720, rush: 2680, through: 3180, impact: 3430, fade: 4580, end: 5000,
+} as const
 // Keyframes are in animation time. Only a zha declaration opens with a separate hand-to-table flight.
 export const YINGZHOU_WIN_MOTION = {
   self: { cinematicStart: 0, beamStart: 0, impact: 430, duration: 1500 },
@@ -13,7 +17,8 @@ export const YINGZHOU_WIN_MOTION = {
     impact: ROB_KONG_BEATS.impact * WIN_PLAYBACK_RATE, duration: ROB_KONG_BEATS.end * WIN_PLAYBACK_RATE },
   indicator: { cinematicStart: 1170, beamStart: 1170, impact: 1370, duration: 2240 },
   nine: { cinematicStart: 1170, beamStart: 1170, impact: 1370, duration: 2240 },
-  bloom: { cinematicStart: 0, beamStart: 560, impact: 560, duration: 1850 },
+  bloom: { cinematicStart: 0, beamStart: KONG_BLOOM_BEATS.tileLands * WIN_PLAYBACK_RATE,
+    impact: KONG_BLOOM_BEATS.impact * WIN_PLAYBACK_RATE, duration: KONG_BLOOM_BEATS.end * WIN_PLAYBACK_RATE },
 } as const
 
 // The settlement scheduler and audio player take wall-clock milliseconds.

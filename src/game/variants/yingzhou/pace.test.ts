@@ -42,18 +42,18 @@ async function takeLiveKongSupplement(wall: TileType[]) {
   round.settings.mode = 'live'
   round.wall = wall
   round.players[0].hand = held('m2','m3','m4','s3','s4','s5','p4','p5','p6','p6','east','east','east','east')
-  const { game } = setup(round)
+  const { game, play } = setup(round)
   await vi.advanceTimersByTimeAsync(openTime)
   game.play({ kind: 'kong', kong: 'concealed', tile: 'east' })
   await vi.advanceTimersByTimeAsync(1)
-  return game
+  return { game, play }
 }
 beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal('window', globalThis) })
 afterEach(() => { stops.splice(0).forEach(stop => stop()); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('颍州实桌沿用幺筒节奏', () => {
   it('只剩一张亮牌时，牌桌不提供能用亮牌杠开的暗杠', async () => {
-    const game = await takeLiveKongSupplement(['p6'])
+    const { game } = await takeLiveKongSupplement(['p6'])
     expect(game.controls.value.some(a => a.kind === 'kong')).toBe(false)
     expect(game.round.value!.players[0].melds).toHaveLength(0)
     expect(game.wall.value).toEqual(['p6'])
@@ -166,14 +166,19 @@ describe('颍州实桌沿用幺筒节奏', () => {
     expect(play.mock.calls.filter(([name]) => name === 'tuidao.wav')).toHaveLength(1)
   })
 
-  it('墙尾还有牌时只报杠上开花', async () => {
-    const game = await takeLiveKongSupplement(['m2','p6'])
+  it('墙尾补牌杠开，雷光汇合时响重音，满五秒才亮牌', async () => {
+    const { game, play } = await takeLiveKongSupplement(['m2','p6'])
     game.play(game.controls.value.find(action => action.kind === 'win')!)
     expect(game.actionCue.value).toBeNull()
-    expect(game.winPatterns.value?.winners[0].label).toBe('杠上开花')
+    expect(game.winPatterns.value).toMatchObject({ tile: 'p6', duration: 5000, impactMs: 3430, winners: [{ label: '杠上开花' }] })
     expect(game.winPresentation.value?.yingzhou?.kind).toBe('bloom')
-    await vi.advanceTimersByTimeAsync(2312)
+    await vi.advanceTimersByTimeAsync(3429)
+    expect(play).not.toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(play).toHaveBeenCalledWith('hu_effect_sound.mp3', .72)
+    await vi.advanceTimersByTimeAsync(1569)
     expect(game.winEffect.value).not.toBeNull()
+    expect(game.revealHands.value).toBe(false)
     await vi.advanceTimersByTimeAsync(1)
     expect(game.winPatterns.value).toBeNull()
     expect(game.revealHands.value).toBe(true)

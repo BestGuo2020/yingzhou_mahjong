@@ -90,7 +90,7 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
   const isZha = display.zhaIndices.length === 3
   const { cinematicStart, beamStart, impact } = YINGZHOU_WIN_MOTION[kind]
   const end = effect.duration * WIN_PLAYBACK_RATE
-  const beamPeak = kind === 'rob' ? beamStart + 160 : Math.max(impact, beamStart + 160)
+  const beamPeak = kind === 'rob' || kind === 'bloom' ? beamStart + 160 : Math.max(impact, beamStart + 160)
   const flight = { takeoffAt: ROB_KONG_BEATS.takeoff, impactAt: ROB_KONG_BEATS.tileLands, landedAt: ROB_KONG_BEATS.tileLands + 100 }
   const targets = tiles.map(tile => ({ x: tile.position.x, y: tile.position.y, z: tile.position.z, rotation: anchor.rotation }))
   const stage = THREE.MathUtils.smoothstep
@@ -153,11 +153,11 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
         ring.material.opacity = stage(ms, cinematicStart, impact) * (1 - stage(ms, impact + 160, impact + 520))
       }
     } else if (motion && kind === 'bloom') {
-      const t = stage(ms, impact, impact + 480)
-      tiles[0].position.y = anchor.y + .55 * Math.sin(stage(ms, 0, impact) * Math.PI)
+      const t = stage(ms, beamStart, beamStart + 480)
+      tiles[0].position.y = anchor.y + .55 * Math.sin(stage(ms, 0, beamStart) * Math.PI)
       if (ring) {
         ring.scale.setScalar(.85 + 3.7 * t)
-        ring.material.opacity = stage(ms, impact - 50, impact) * (1 - t)
+        ring.material.opacity = stage(ms, beamStart - 50, beamStart) * (1 - t)
       }
       flecks.forEach((sprite, index) => {
         const angle = index * 2.39996

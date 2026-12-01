@@ -6,8 +6,12 @@ export const winArtwork = {
   self: { texture: 'silk', label: '自摸' },
 } as const
 export const assetUrl = (name: string) => `${import.meta.env.BASE_URL}effects/yingzhou/${name}.webp`
+export const COIN_SPRITE = 'gold-coin-turn'
 export const ROB_KONG_ART = {
   seal: 'rob-kong-seal', field: 'rob-ink-landscape', bird: 'rob-oriole', clouds: 'rob-gold-clouds',
+} as const
+export const KONG_BLOOM_ART = {
+  table: 'bloom-table', halo: 'bloom-halo', tile: 'bloom-tile', echo: 'bloom-echo', current: 'bloom-current', storm: 'bloom-storm',
 } as const
 export const clamp = (n: number) => Math.min(1, Math.max(0, n))
 export function ramp(t: number, from: number, to: number) {
@@ -26,7 +30,7 @@ export function artwork(name: string) {
   return image
 }
 export function warmWinArtwork() {
-  for (const texture of Object.values(ROB_KONG_ART)) artwork(texture)
+  for (const texture of [...Object.values(ROB_KONG_ART), ...Object.values(KONG_BLOOM_ART), COIN_SPRITE]) artwork(texture)
   for (const [kind, art] of Object.entries(winArtwork)) {
     artwork(art.texture)
     artwork('title-' + kind)
@@ -34,7 +38,7 @@ export function warmWinArtwork() {
 }
 
 export function warmCoinPayout() {
-  artwork('gold-coin-turn')
+  artwork(COIN_SPRITE)
   void document.fonts?.load('italic 900 24px Archivo', '+−0123456789').catch(() => {})
 }
 
@@ -45,7 +49,7 @@ const fragments = Array.from({ length: 68 }, (_, i) => ({
   delay: (i * 17 % 96), extent: 140 + i * 47 % 310, size: 1.5 + (i * 23 % 29) / 5,
 }))
 
-export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: Exclude<WinKind, 'rob'>, ms: number, impact: number) {
+export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: Exclude<WinKind, 'rob' | 'bloom'>, ms: number, impact: number) {
   const image = artwork(winArtwork[kind].texture)
   const charge = ramp(ms, 0, impact)
   const hit = Math.max(0, ms - impact)
@@ -93,9 +97,6 @@ export function paintWinFrame(ctx: CanvasRenderingContext2D, kind: Exclude<WinKi
       ctx.fill()
     }
     ctx.restore()
-  } else if (kind === 'bloom') {
-    plate(0, 2, 280 + charge * 465 + release * 125, 170 + charge * 290 + release * 55, -.1 + charge * .1, charge)
-    plate(0, 2, 760 + release * 350, 465 + release * 190, .12 + release * .16, flash * .8)
   } else {
     // Two separately moving sweeps meet beneath the lettering.
     for (const side of [-1, 1]) {
