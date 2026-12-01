@@ -1,5 +1,9 @@
 {
-  "apkSha256": "931cf22dd51a3d311a4c6c6ee64341625bed4ffefe1c91a5d625ef6d402a006a",
+  "apkSha256": "a45c9c6768deaef6cc3b51f9784d637348a6987f4a88d122c6933dab6eb8d9e5",
+  "apkVersion": {
+    "versionCode": 218308315,
+    "versionName": "2026.12.01.171155"
+  },
   "update": {
     "format": 1,
     "versionCode": 217943987,
