@@ -1,5 +1,55 @@
 import { expect, test } from '@playwright/test'
 
+test('启动进度条等待胡牌和金币资源，并可单独重试失败的字图', async ({ page }) => {
+  test.setTimeout(90_000)
+  const title = '/effects/yingzhou/title-self.webp'
+  const assets = new Set([
+    ...['title-zha', 'title-rob', 'title-bloom', 'title-self',
+      'title-indicator', 'title-nine', 'title-standard-rob', 'title-standard-bloom', 'title-standard-self',
+      'ring', 'slash', 'shock', 'silk', 'rob-kong-seal', 'rob-ink-landscape', 'rob-oriole', 'rob-gold-clouds',
+      'bloom-table', 'bloom-halo', 'bloom-tile', 'bloom-echo', 'bloom-current', 'bloom-storm',
+      'self-lacquer', 'self-tile-back', 'self-hand', 'self-clouds', 'self-dragon-gold', 'self-dragon-pearl', 'self-bronze-disc',
+      'self-rack-solid', 'self-draw-solid',
+      'zha-cloud-hall', 'zha-statue', 'zha-cloud-bank', 'zha-wheel', 'zha-pearl-light',
+      'gold-coin-turn'].map(name => `/effects/yingzhou/${name}.webp`),
+    '/fonts/archivo-900-italic-digits.woff2',
+  ])
+  const requests = new Map<string, number>()
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (assets.has(path)) requests.set(path, (requests.get(path) ?? 0) + 1)
+  })
+  let releaseFirstRequest!: () => void
+  const holdFirstRequest = new Promise<void>(resolve => { releaseFirstRequest = resolve })
+  await page.route(`**${title}`, async route => {
+    await holdFirstRequest
+    await route.fulfill({ status: 503 })
+  }, { times: 1 })
+  const firstTitleRequest = page.waitForRequest(`**${title}`)
+  const startup = page.locator('#game-startup')
+  const progress = startup.getByRole('progressbar')
+  const start = page.getByRole('button', { name: /开始对局/ })
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await firstTitleRequest
+    await expect(progress).toBeVisible()
+    await expect(progress).not.toHaveAttribute('value', '100')
+    await expect(start).toHaveCount(0)
+  } finally {
+    releaseFirstRequest()
+  }
+
+  const retry = startup.getByRole('button', { name: '重新加载' })
+  await expect(retry).toBeVisible({ timeout: 45_000 })
+  expect([...requests.keys()].sort()).toEqual([...assets].sort())
+  await expect(start).toHaveCount(0)
+  await retry.click()
+  await expect(start).toBeVisible({ timeout: 30_000 })
+  await expect(startup).toHaveCount(0)
+  expect(await page.evaluate(() => [...document.fonts].some(face => face.family === 'Archivo' && face.status === 'loaded'))).toBe(true)
+  expect([...requests].filter(([, count]) => count !== 1)).toEqual([[title, 2]])
+})
+
 for (const { device, viewport, mobile } of [
   { device: 'PC', viewport: { width: 1280, height: 720 }, mobile: false },
   { device: '手机横屏', viewport: { width: 844, height: 390 }, mobile: true },
@@ -165,6 +215,7 @@ test('从大厅切换普通场与三倍场，五种胡法分别按原版和五�
     await page.clock.runFor(32)
     const label = hud.getByRole('img', { name: title, exact: true })
     await expect(label).toBeInViewport()
+    await expect(label).toHaveAttribute('src', /^blob:/)
     const stage = (await hud.locator('.win-stage').boundingBox())!
     const table = (await hud.locator('.mahjong-scene').boundingBox())!
     expect(Math.abs(stage.x + stage.width / 2 - table.x - table.width / 2)).toBeLessThan(1)

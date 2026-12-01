@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { WinEffect } from '../../game/core/contracts/gamePort'
+import { materializedImageSrc } from '../../game/core/presentation/imagePreload'
 import { tileName } from '../../game/core/rules/tiles'
 import type { WinKind } from '../../game/variants/yingzhou/rules'
 import type { CoinMultiplier } from '../../game/variants/yingzhou/coins'
@@ -28,7 +29,7 @@ const triple = computed(() => props.coinMultiplier === 3)
 const zhaCutaway = computed(() => triple.value && (props.kind === 'indicator' || props.kind === 'nine'))
 const heading = computed(() => zhaCutaway.value ? '扎杠' : props.label)
 const titleSrc = computed(() => winArtwork[props.kind].label === props.label && !failed.value
-  ? winTitleUrl(props.kind, props.coinMultiplier) : '')
+  ? materializedImageSrc(winTitleUrl(props.kind, props.coinMultiplier)) : null)
 let raf = 0
 let observer: ResizeObserver | undefined
 onMounted(() => {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import YingzhouWinCinematic from './YingzhouWinCinematic.vue'
-import { warmWinArtwork } from './yingzhouCinematic'
 import { HAND_REVEAL_MS } from '../../game/variants/yingzhou/winMotion'
 import MahjongTile from '../MahjongTile.vue'
 import TableControlIcon from './TableControlIcon.vue'
@@ -278,7 +277,6 @@ const presentedWinEffect = computed(() => props.winEffect && winWinnerIndices.va
 const presentedWinPatterns = computed(() => props.winPatterns ?? props.yaotongView?.winPatterns)
 const cinematic = computed(() => props.winEffect && !props.winEffect.reducedMotion && props.winPatterns?.tableFocus
   ? props.winPresentation?.yingzhou : null)
-onMounted(() => { if (props.rulesetId === 'yingzhou' && !prefersReducedMotion()) warmWinArtwork() })
 const presentedWinPresentation = computed(() => props.winPresentation && winWinnerIndices.value.length > 1
   ? { ...props.winPresentation, winnerIndices: winWinnerIndices.value } : props.winPresentation)
 const presentedLlmBubbles = computed(() => {

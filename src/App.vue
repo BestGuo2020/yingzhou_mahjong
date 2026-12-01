@@ -6,7 +6,6 @@ import LobbyView from './components/lobby/LobbyView.vue'
 import GameTableHud from './components/table/GameTableHud.vue'
 import TableGuidance from './components/table/TableGuidance.vue'
 import YingzhouCoinPayout from './components/table/YingzhouCoinPayout.vue'
-import { warmCoinPayout } from './components/table/yingzhouCinematic'
 import { coinsForPoints, displayPoints } from './game/variants/yingzhou/coins'
 import { useCoinBalance } from './game/variants/yingzhou/useCoinBalance'
 import RulesPanel from './components/RulesPanel.vue'
@@ -104,7 +103,6 @@ const {
 } = useYingzhouGame(replay, rulesOpen, tableAudio)
 const { balance, saveFailed, record } = useCoinBalance()
 const coinRate = computed(() => round.value?.settings.coinMultiplier ?? 1)
-watch(coinRate, rate => { if (rate === 3) warmCoinPayout() })
 const seatGold = (score: number) => displayPoints(score, coinRate.value)
 watch(() => round.value?.result, outcome => {
   if (outcome?.win && round.value) record(replay.ensureMatchId(), coinsForPoints(round.value.players[0].score, coinRate.value))

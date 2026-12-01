@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import YingzhouCoinPayout from '../components/table/YingzhouCoinPayout.vue'
-import { warmCoinPayout } from '../components/table/yingzhouCinematic'
 import { displayPoints } from '../game/variants/yingzhou/coins'
 import GameTableHud from '../components/table/GameTableHud.vue'
 import type { TableThemeName } from '../theme/themeIdentity'
@@ -29,7 +28,6 @@ function play(kind: Example) {
   selected.value = kind
   round.value = exampleRound(kind)
   round.value.settings.coinMultiplier = triple.value ? 3 : 1
-  if (triple.value) warmCoinPayout()
   const state = round.value
   phase.value = 'checking'
   effects.scheduler.later(() => {

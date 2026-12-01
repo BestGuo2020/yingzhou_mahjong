@@ -4,7 +4,7 @@ import EffectNumber from '../commons/EffectNumber.vue'
 import type { RoundResult } from '../../game/core/contracts/gamePort'
 import { prefersReducedMotion } from '../../game/core/presentation/winEffect'
 import { coinsForPoints } from '../../game/variants/yingzhou/coins'
-import { artwork } from './yingzhouCinematic'
+import { artwork, COIN_SPRITE } from './yingzhouCinematic'
 
 const props = defineProps<{ result: RoundResult }>()
 const emit = defineEmits<{ finished: []; sound: [file: 'coin_flight.ogg' | 'coin_collect.ogg'] }>()
@@ -58,7 +58,7 @@ onMounted(() => {
   finishTimer = window.setTimeout(() => emit('finished'), duration)
   if (reduced) soundTimer = window.setTimeout(() => emit('sound', 'coin_collect.ogg'), 150)
   if (!ctx) return
-  const sprite = artwork('gold-coin-turn')
+  const sprite = artwork(COIN_SPRITE)
   const start = performance.now()
   let flightSoundPlayed = false
   const winner = props.result.winnerIndex!
@@ -74,7 +74,7 @@ onMounted(() => {
     const w = width.value, h = height.value
     ctx!.clearRect(0, 0, w, h)
     const end = seats.value[winner]
-    if (sprite.naturalWidth && end) for (const coin of particles) {
+    if (sprite && end) for (const coin of particles) {
       const progress = (elapsed - coin.delay) / coin.travel
       if (progress <= 0 || progress >= 1) continue
       const origin = seats.value[coin.seat]
@@ -123,13 +123,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-@font-face {
-  font-family: Archivo;
-  src: url('/fonts/archivo-900-italic-digits.woff2') format('woff2');
-  font-weight: 900;
-  font-style: italic;
-  font-display: swap;
-}
 .coin-payout, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .coin-payout { z-index: 43; overflow: hidden; }
 .coin-amount { position: absolute; transform: translate(-50%, -50%); text-align: center; }

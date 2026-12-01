@@ -1,3 +1,4 @@
+import { loadDecodedImage } from '../../game/core/presentation/imagePreload'
 import { TILE_ATLASES } from './selfDrawTilePose'
 import type { CoinMultiplier } from '../../game/variants/yingzhou/coins'
 
@@ -6,13 +7,14 @@ export const winArtwork = {
   rob: { texture: 'slash', label: '抢补杠胡' }, bloom: { texture: 'shock', label: '杠上开花' },
   self: { texture: 'silk', label: '自摸' },
 } as const
-export const assetUrl = (name: string) => `${import.meta.env.BASE_URL}effects/yingzhou/${name}.webp`
+const assetUrl = (name: string) => `${import.meta.env.BASE_URL}effects/yingzhou/${name}.webp`
 function winTitleName(kind: string, multiplier: CoinMultiplier) {
   if (kind === 'indicator' || kind === 'nine') return multiplier === 3 ? 'title-zha' : `title-${kind}`
   return multiplier === 3 ? `title-${kind}` : `title-standard-${kind}`
 }
 export const winTitleUrl = (kind: string, multiplier: CoinMultiplier) => assetUrl(winTitleName(kind, multiplier))
 const titleNames = new Set(Object.keys(winArtwork).flatMap(kind => [winTitleName(kind, 1), winTitleName(kind, 3)]))
+export const winTitleUrls = [...titleNames].map(assetUrl)
 export const COIN_SPRITE = 'gold-coin-turn'
 export const ROB_KONG_ART = {
   seal: 'rob-kong-seal', field: 'rob-ink-landscape', bird: 'rob-oriole', clouds: 'rob-gold-clouds',
@@ -28,6 +30,10 @@ export const SELF_DRAW_ART = {
 export const ZHA_ART = {
   hall: 'zha-cloud-hall', statue: 'zha-statue', bank: 'zha-cloud-bank', wheel: 'zha-wheel', light: 'zha-pearl-light',
 } as const
+export const yingzhouEffectTextures = new Set([
+  ...Object.values(winArtwork).map(art => art.texture), ...Object.values(ROB_KONG_ART), ...Object.values(KONG_BLOOM_ART),
+  ...Object.values(SELF_DRAW_ART), ...Object.values(ZHA_ART), COIN_SPRITE,
+])
 export const clamp = (n: number) => Math.min(1, Math.max(0, n))
 export function ramp(t: number, from: number, to: number) {
   const k = clamp((t - from) / (to - from))
@@ -35,22 +41,10 @@ export function ramp(t: number, from: number, to: number) {
 }
 
 const images = new Map<string, HTMLImageElement>()
-export function artwork(name: string) {
-  let image = images.get(name)
-  if (!image) {
-    image = new Image()
-    image.src = assetUrl(name)
-    images.set(name, image)
-  }
-  return image
-}
-export function warmWinArtwork() {
-  for (const texture of [...Object.values(ROB_KONG_ART), ...Object.values(KONG_BLOOM_ART), ...Object.values(SELF_DRAW_ART), ...Object.values(ZHA_ART), COIN_SPRITE]) artwork(texture)
-  for (const art of Object.values(winArtwork)) artwork(art.texture)
-  for (const name of titleNames) artwork(name)
+export async function preloadEffectTexture(name: string): Promise<void> {
+  images.set(name, await loadDecodedImage(assetUrl(name)))
 }
 
-export function warmCoinPayout() {
-  artwork(COIN_SPRITE)
-  void document.fonts?.load('italic 900 24px Archivo', '+−0123456789').catch(() => {})
+export function artwork(name: string) {
+  return images.get(name)
 }
