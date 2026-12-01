@@ -88,9 +88,9 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
   const palette = themePresentationByName(props.themeName).palette
   const kind = display.kind
   const isZha = display.zhaIndices.length === 3
-  const { cinematicStart, beamStart, impact } = YINGZHOU_WIN_MOTION[kind]
+  const { beamStart, impact } = YINGZHOU_WIN_MOTION[kind]
   const end = effect.duration * WIN_PLAYBACK_RATE
-  const beamPeak = kind === 'rob' || kind === 'bloom' ? beamStart + 160 : Math.max(impact, beamStart + 160)
+  const beamPeak = isZha ? beamStart + 200 : kind === 'self' ? Math.max(impact, beamStart + 160) : beamStart + 160
   const flight = { takeoffAt: ROB_KONG_BEATS.takeoff, impactAt: ROB_KONG_BEATS.tileLands, landedAt: ROB_KONG_BEATS.tileLands + 100 }
   const targets = tiles.map(tile => ({ x: tile.position.x, y: tile.position.y, z: tile.position.z, rotation: anchor.rotation }))
   const stage = THREE.MathUtils.smoothstep
@@ -140,17 +140,18 @@ export function createYingzhouWinEffect(options: Resources, group: THREE.Group, 
       })
     } else if (motion && isZha) {
       tiles.forEach((tile, index) => {
-        moveZhaTile(tile, sources[index] ?? targets[index], targets[index], index, ms, cinematicStart)
+        moveZhaTile(tile, sources[index] ?? targets[index], targets[index], index, ms, beamStart)
         const spark = flecks[index]
         spark.position.copy(tile.position)
         spark.position.y += .32
-        const impactGlow = stage(ms, impact - 60, impact) * (1 - stage(ms, impact, impact + 380))
-        spark.scale.setScalar(1.4 + .4 * impactGlow)
-        spark.material.opacity = impactGlow * .48
+        const airborne = stage(ms, index * 140, index * 140 + 160) * (1 - stage(ms, beamStart - 210, beamStart))
+        const impactGlow = stage(ms, beamPeak - 60, beamPeak) * (1 - stage(ms, beamPeak, beamPeak + 380))
+        spark.scale.setScalar(1.1 + .3 * airborne + .7 * impactGlow)
+        spark.material.opacity = airborne * .26 + impactGlow * .48
       })
       if (ring) {
-        ring.scale.setScalar(4.35 - 1.3 * stage(ms, cinematicStart, impact))
-        ring.material.opacity = stage(ms, cinematicStart, impact) * (1 - stage(ms, impact + 160, impact + 520))
+        ring.scale.setScalar(4.35 - 1.3 * stage(ms, beamStart, beamPeak))
+        ring.material.opacity = stage(ms, beamStart, beamPeak) * (1 - stage(ms, beamPeak + 160, beamPeak + 520))
       }
     } else if (motion && kind === 'bloom') {
       const t = stage(ms, beamStart, beamStart + 480)

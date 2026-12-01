@@ -2,12 +2,14 @@ import type { TileType } from '../game/core/contracts/types'
 import { decisionSeat, dealRound, legalActions, stepRound, type Round } from '../game/variants/yingzhou/engine'
 import { ordinary, sortHeld } from '../game/variants/yingzhou/rules'
 
-export type Example = 'indicator' | 'rob' | 'bloom' | 'self'
-export const examples: Record<Example, string> = { indicator: '扎杠', rob: '抢杠', bloom: '杠开', self: '自摸' }
+export type Example = 'indicator' | 'nine' | 'rob' | 'bloom' | 'self'
+export const examples: Record<Example, string> = { indicator: '扎杠', nine: '扎九', rob: '抢杠', bloom: '杠开', self: '自摸' }
 
 // Reserve the tiles needed for each example from a single physical deck.
 export function exampleRound(kind: Example): Round {
   const r = dealRound({ mode: 'live', smallBan: false }, { dealer: 0, dice: [2, 3] })
+  // The fixture installs a suited tail indicator below; reserve from the full deck before any dead-nine opening discards.
+  if (kind === 'nine') r.settings.mode = 'nine'
   const pool = [...r.wall, ...r.players.flatMap(seat => seat.hand.map(tile => tile.face))]
   function reserve(face: TileType) {
     const i = pool.indexOf(face)
@@ -16,7 +18,8 @@ export function exampleRound(kind: Example): Round {
   }
   const indicator = reserve('p6')
   const waiting: TileType[] = ['m1','m2','m3','m4','m5','m6','s4','s5','s6','east','east','p3','p4']
-  const human: TileType[] = kind === 'indicator' ? [...waiting.slice(0, 11), 'p6', 'p6', 'p6']
+  const zhaFace = kind === 'nine' ? 'p9' : indicator
+  const human: TileType[] = kind === 'indicator' || kind === 'nine' ? [...waiting.slice(0, 11), zhaFace, zhaFace, zhaFace]
     : kind === 'bloom' ? ['m1','m2','m3','s4','s5','s6','p4','p5','red','red','east','east','east','east']
     : kind === 'rob' ? waiting : [...waiting, 'p5']
   r.players[0].hand = human.map(face => ordinary(reserve(face)))

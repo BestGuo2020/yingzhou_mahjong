@@ -69,8 +69,8 @@ for (const { device, viewport, mobile } of [
   })
 }
 
-test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见', async ({ page }) => {
-  // 等四次实桌绘制和四张全尺寸截图；演出进度单独由页面时钟控制。
+test('从大厅逐一重播五种胡法，实桌动作字和胡牌位都可见', async ({ page }) => {
+  // 实桌渲染与截图使用浏览器，演出进度由页面时钟控制。
   test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
@@ -85,27 +85,23 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
   await page.clock.install({ time: new Date(now) })
   await page.clock.pauseAt(new Date(now + 500))
   for (const [action, title, frame, beforeImpact] of [
-    ['扎杠', '扎亮牌', 1890, null], ['抢杠', '抢补杠胡', 3250, 2800],
+    ['扎杠', '扎杠', 4290, 3790], ['扎九', '扎杠', 4290, 3790], ['抢杠', '抢补杠胡', 3250, 2800],
     ['杠开', '杠上开花', 3890, 3390], ['自摸', '自摸', 3810, 3280],
   ] as const) {
     await controls.getByRole('button', { name: action }).click({ force: true })
     await page.clock.fastForward(350)
     await expect(hud.locator('.win-cinematic')).toBeAttached()
-    await expect(hud.locator('.hand-tile-slot.in-flight')).toHaveCount(action === '扎杠' ? 3 : 0)
+    const isZha = action === '扎杠' || action === '扎九'
+    await expect(hud.locator('.hand-tile-slot.in-flight')).toHaveCount(isZha ? 3 : 0)
     await page.clock.fastForward(180)
     await page.clock.runFor(32)
     const opacity = await hud.locator('.win-cinematic').evaluate(el => Number(getComputedStyle(el).opacity))
-    if (action === '扎杠') expect(opacity).toBe(0)
-    else expect(opacity).toBeGreaterThan(.9)
-    let elapsed = 212
+    expect(opacity).toBeGreaterThan(.9)
     if (action === '抢杠') await expect(hud.locator('.rob-source-tag')).toHaveCount(0)
-    if (beforeImpact !== null) {
-      await page.clock.fastForward(beforeImpact - elapsed - 32)
-      await page.clock.runFor(32)
-      await expect(hud.locator('.win-lettering')).toHaveCSS('opacity', '0')
-      elapsed = beforeImpact
-    }
-    await page.clock.fastForward(frame - elapsed - 32)
+    await page.clock.fastForward(beforeImpact - 212 - 32)
+    await page.clock.runFor(32)
+    await expect(hud.locator('.win-lettering')).toHaveCSS('opacity', '0')
+    await page.clock.fastForward(frame - beforeImpact - 32)
     await page.clock.runFor(32)
     const label = hud.getByRole('img', { name: title, exact: true })
     await expect(label).toBeInViewport()
@@ -119,14 +115,13 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
     if (action === '抢杠') await expect(hud.locator('.win-byline')).toHaveText('你抢上家的五筒')
     if (action === '杠开') await expect(hud.locator('.win-byline')).toHaveText('你·补得六筒')
     if (action === '自摸') await expect(hud.locator('.win-byline')).toHaveText('你·摸得五筒')
-    await test.info().attach(title, { body: await page.screenshot(), contentType: 'image/png' })
-    if (beforeImpact !== null) {
-      await page.clock.fastForward(4999 - frame)
-      await expect(hud).toHaveAttribute('data-phase', 'win-effect')
-      await page.clock.fastForward(1)
-      await expect(hud).toHaveAttribute('data-phase', 'revealing')
-      await expect(hud.locator('.win-cinematic')).toHaveCount(0)
-    }
+    if (isZha) await expect(hud.locator('.win-byline')).toHaveText(action === '扎九' ? '你·扎九·三张九筒' : '你·扎亮牌·三张六筒')
+    await test.info().attach(action, { body: await page.screenshot(), contentType: 'image/png' })
+    await page.clock.fastForward(4999 - frame)
+    await expect(hud).toHaveAttribute('data-phase', 'win-effect')
+    await page.clock.fastForward(1)
+    await expect(hud).toHaveAttribute('data-phase', 'revealing')
+    await expect(hud.locator('.win-cinematic')).toHaveCount(0)
     if (action === '自摸') {
       await expect(hud.locator('.hand-rack')).toHaveClass(/yingzhou-tip/)
       await expect(hud.locator('.hand-rack .hand-tile-slot').first()).toHaveCSS('animation-duration', '0.3s')
@@ -135,7 +130,7 @@ test('从大厅逐一重播四种胡法，实桌动作字和胡牌位都可见',
   expect(errors).toEqual([])
 })
 
-test('减少动态效果时显示抢杠双方、杠开与自摸静态胡法', async ({ page }) => {
+test('减少动态效果时保留各胡法的静态结果', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/?preview=win-effects&effect=rob')
   const hud = page.locator('.game-table-hud')
@@ -147,7 +142,7 @@ test('减少动态效果时显示抢杠双方、杠开与自摸静态胡法', as
   await page.clock.fastForward(350)
   await expect(hud.locator('.win-detail')).toHaveText('你抢上家的五筒')
   await expect(hud.locator('.win-cinematic')).toHaveCount(0)
-  for (const [action, label] of [['杠开', '杠上开花'], ['自摸', '自摸']]) {
+  for (const [action, label] of [['杠开', '杠上开花'], ['自摸', '自摸'], ['扎杠', '扎亮牌'], ['扎九', '扎九']]) {
     await page.getByRole('button', { name: action, exact: true }).click({ force: true })
     await page.clock.fastForward(350)
     await expect(hud.locator('.yaotong-win-patterns')).toContainText(label)

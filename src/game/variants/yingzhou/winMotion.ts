@@ -13,15 +13,18 @@ export const ROB_KONG_BEATS = {
 export const KONG_BLOOM_BEATS = {
   tileLands: 700, charge: 1720, rush: 2680, through: 3180, impact: 3430, fade: 4580, end: 5000,
 } as const
-// Keyframes are in animation time. Only a zha declaration opens with a separate hand-to-table flight.
+export const ZHA_BEATS = { tileLands: 1460, cardsIn: 1660, wheel: 2420, focus: 3240, impact: 3820, fade: 4640, end: 5000 } as const
+const zhaMotion = { beamStart: ZHA_BEATS.tileLands * WIN_PLAYBACK_RATE,
+  impact: ZHA_BEATS.impact * WIN_PLAYBACK_RATE, duration: ZHA_BEATS.end * WIN_PLAYBACK_RATE } as const
+// Table geometry is sampled in animation time; the painters and audio use wall-clock beats.
 export const YINGZHOU_WIN_MOTION = {
-  self: { cinematicStart: 0, beamStart: SELF_DRAW_BEATS.ascent * WIN_PLAYBACK_RATE,
+  self: { beamStart: SELF_DRAW_BEATS.ascent * WIN_PLAYBACK_RATE,
     impact: SELF_DRAW_BEATS.impact * WIN_PLAYBACK_RATE, duration: SELF_DRAW_BEATS.end * WIN_PLAYBACK_RATE },
-  rob: { cinematicStart: 0, beamStart: ROB_KONG_BEATS.tileLands * WIN_PLAYBACK_RATE,
+  rob: { beamStart: ROB_KONG_BEATS.tileLands * WIN_PLAYBACK_RATE,
     impact: ROB_KONG_BEATS.impact * WIN_PLAYBACK_RATE, duration: ROB_KONG_BEATS.end * WIN_PLAYBACK_RATE },
-  indicator: { cinematicStart: 1170, beamStart: 1170, impact: 1370, duration: 2240 },
-  nine: { cinematicStart: 1170, beamStart: 1170, impact: 1370, duration: 2240 },
-  bloom: { cinematicStart: 0, beamStart: KONG_BLOOM_BEATS.tileLands * WIN_PLAYBACK_RATE,
+  indicator: zhaMotion,
+  nine: zhaMotion,
+  bloom: { beamStart: KONG_BLOOM_BEATS.tileLands * WIN_PLAYBACK_RATE,
     impact: KONG_BLOOM_BEATS.impact * WIN_PLAYBACK_RATE, duration: KONG_BLOOM_BEATS.end * WIN_PLAYBACK_RATE },
 } as const
 
