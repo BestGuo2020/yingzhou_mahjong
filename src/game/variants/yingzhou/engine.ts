@@ -233,10 +233,11 @@ function takeSupplement(round: Round, kind: Kong) {
 
 export type KongAction = Extract<Action, { kind: 'kong' }>
 
-export function ownKongs(seat: Seat, allowConcealed: boolean): KongAction[] {
+/** 摸牌后与碰牌后都能暗杠或补杠：碰完还没出牌时，手里的第四张或四张同牌都立即可以开杠。 */
+export function ownKongs(seat: Seat): KongAction[] {
   const actions: KongAction[] = []
   for (const tile of new Set(seat.hand.filter(item => !item.marked).map(item => item.face))) {
-    if (allowConcealed && ordinaryCount(seat.hand, tile) === 4) actions.push({ kind: 'kong', kong: 'concealed', tile })
+    if (ordinaryCount(seat.hand, tile) === 4) actions.push({ kind: 'kong', kong: 'concealed', tile })
     if (seat.melds.some(meld => meld.type === 'peng' && meld.tile === tile)) actions.push({ kind: 'kong', kong: 'added', tile })
   }
   return actions
@@ -266,7 +267,7 @@ export function legalActions(round: Round): Action[] {
   if (zha) actions.push({ kind: 'win', win: zha })
   const self = round.origin === 'draw' && drawWin(seat, round.settings, round.indicator)
   if (self) actions.push({ kind: 'win', win: self })
-  if (hasPlayableTile(round)) actions.push(...ownKongs(seat, round.origin !== 'peng'))
+  if (hasPlayableTile(round)) actions.push(...ownKongs(seat))
   if (actions.length) actions.push({ kind: 'pass' })
   return [...actions, ...discards]
 }

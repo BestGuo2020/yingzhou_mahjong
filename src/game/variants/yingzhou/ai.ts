@@ -96,7 +96,7 @@ function reserveScore(view: View, seat: Seat, kongs: KongAction[]): number {
     // 换尾和临近流局都会缩短能兑现这一杠的时间。距离相当时才给留杠加分。
     const reserveBonus = (live ? 6 : 16) * Math.min(1, (view.wallLeft - 2) / 8)
     let score = shapeScore(view, next, multiplier) + reserveBonus
-    if (!live) score = Math.max(score, reserveScore(view, next, ownKongs(next, true)))
+    if (!live) score = Math.max(score, reserveScore(view, next, ownKongs(next)))
     best = Math.max(best, score - robPenalty(view, kong))
   }
   return best
@@ -105,7 +105,7 @@ function reserveScore(view: View, seat: Seat, kongs: KongAction[]): number {
 function positionScore(view: View, seat: Seat, knownTail: boolean) {
   const ordinary = shapeScore(view, seat)
   if (!knownTail || view.wallLeft <= 2) return ordinary
-  const reserve = reserveScore(view, seat, ownKongs(seat, true))
+  const reserve = reserveScore(view, seat, ownKongs(seat))
   if (reserve <= ordinary) return ordinary
   // 留活杠期间对手可能先换尾；桌上可加杠的碰牌越多，当前补牌越不宜当作已拿到。
   return view.settings.mode === 'live' ? reserve - (reserve - ordinary) * view.liveTailDiscount : reserve
@@ -146,7 +146,7 @@ function kongScore(view: View, seat: Seat, kong: KongAction): number {
     if (view.wallLeft === 2) return -Infinity
     return bestDiscard(view, next, false).score - 6 - risk
   }
-  const continuation = turnChoice(view, next, ownKongs(next, true), zhaWin(next.hand, view.indicator, view.settings.mode))
+  const continuation = turnChoice(view, next, ownKongs(next), zhaWin(next.hand, view.indicator, view.settings.mode))
   return continuation.score - 1 - risk
 }
 
@@ -176,7 +176,7 @@ export function chooseAction(round: Round): Action {
   const tile = round.window.tile
   const passed = positionScore(view, seat, true)
   const peng = afterMeld(seat, 'peng', tile)
-  const afterPeng = turnChoice(view, peng, ownKongs(peng, false), zhaWin(peng.hand, view.indicator, view.settings.mode))
+  const afterPeng = turnChoice(view, peng, ownKongs(peng), zhaWin(peng.hand, view.indicator, view.settings.mode))
   let best: Choice = afterPeng.score >= passed ? { action: { kind: 'peng' }, score: afterPeng.score }
     : { action: { kind: 'pass' }, score: passed }
   for (const kong of kongs) {

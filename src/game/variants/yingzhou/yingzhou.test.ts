@@ -305,6 +305,18 @@ describe('杠补顺序与结算', () => {
     expect(r.players[1].melds[0]).toMatchObject({ type: 'gang', added: true, from: 0 })
     expect(r.players[1].hand).toEqual(held('p6'))
   })
+  it('碰牌后手里另有四张同牌，出牌前不用等下一巡就能暗杠', () => {
+    const r = fixture('fixed')
+    r.players[0].hand = held('p1')
+    const seat = r.players[1]
+    seat.hand = held('p1','p1','m6','m6','s2','s3','s7','s8','s9','p4','p4','p4','p4')
+    run(r, { kind: 'discard', index: 0 })
+    run(r, { kind: 'peng' })
+    expect(legalActions(r)).toContainEqual({ kind: 'kong', kong: 'concealed', tile: 'p4' })
+    run(r, { kind: 'kong', kong: 'concealed', tile: 'p4' })
+    expect(seat.melds.map(m => m.type)).toEqual(['peng','angang'])
+    expect(seat.hand.at(-1)).toEqual(mark('p6'))
+  })
   it.each([['fixed','p6','p6'], ['nine','p6','p9']] as const)('%s 每杠只补一张标记，不消耗墙尾', (mode, indicator, target) => {
     const r = fixture(mode, indicator)
     r.players[0].hand = held('east','east','east','east','s1','s4','s7','red','red','green','green','white','west','south')
