@@ -245,5 +245,6 @@ export function createZhaPainter(declared: TileType) {
       ctx.fillStyle = shade; ctx.fillRect(-w / 2, -h / 2, w, h)
     }
     ctx.restore()
+    return reveal === 1 && !!hall?.naturalWidth
   }
 }

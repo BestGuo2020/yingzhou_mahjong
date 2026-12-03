@@ -18,7 +18,7 @@ const settings = defineModel<Settings>('settings', { required: true })
 const length = defineModel<MatchLength>('length', { required: true })
 const emit = defineEmits<{ start: []; openReplay: []; openRules: []; openStats: [] }>()
 const picker = ref<'length' | 'rules' | null>(null)
-const showEffectsPreview = import.meta.env.DEV
+const showEffectsPreview = import.meta.env.DEV || import.meta.env.MODE === 'android-qa'
 const showAndroidLinks = import.meta.env.MODE !== 'bilitoy'
 const inAndroidWebView = showAndroidLinks && window.location.origin === androidWebViewOrigin
 const isFinalAndroidWebUpdate = inAndroidWebView && document.documentElement.hasAttribute('data-legacy-android-update')

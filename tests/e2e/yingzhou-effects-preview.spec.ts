@@ -228,7 +228,17 @@ test('从大厅切换普通场与三倍场，五种胡法分别按原版和五�
     if (action === '自摸') await expect(hud.locator('.win-byline')).toHaveText('你·摸得五筒')
     if (isZha) await expect(hud.locator('.win-byline')).toHaveText(action === '扎九' ? '你·扎九·三张九筒' : '你·扎亮牌·三张六筒')
     await test.info().attach(action, { body: await page.screenshot(), contentType: 'image/png' })
-    await page.clock.fastForward(4999 - frame)
+    // The illustrated background now covers every table pixel. Only its canvas
+    // should draw until the fade reveals the live WebGL table again.
+    const tableFrames = () => page.evaluate(() =>
+      (window as Window & { __tableRenderedFrames: () => number }).__tableRenderedFrames())
+    const coveredFrames = await tableFrames()
+    await page.clock.runFor(64)
+    expect(await tableFrames()).toBe(coveredFrames)
+    await page.clock.fastForward(4870 - frame - 64)
+    await page.clock.runFor(64)
+    expect(await tableFrames()).toBeGreaterThan(coveredFrames)
+    await page.clock.fastForward(4999 - 4934)
     await expect(hud).toHaveAttribute('data-phase', 'win-effect')
     await page.clock.fastForward(1)
     await expect(hud).toHaveAttribute('data-phase', 'revealing')

@@ -255,5 +255,6 @@ export function createSelfDrawPainter(winningTile: TileType) {
       ctx.fillRect(-w / 2, -h / 2, w, h)
     }
     ctx.restore()
+    return enter === 1 && !!table?.naturalWidth && !!sky?.naturalWidth
   }
 }

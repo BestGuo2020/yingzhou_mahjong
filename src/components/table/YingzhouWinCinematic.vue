@@ -15,6 +15,7 @@ import { paintStandardWinFrame } from './yingzhouStandardWinFrame'
 
 const props = withDefaults(defineProps<{ effect: WinEffect; kind: WinKind; label: string; winner: string;
   sourceName?: string; coinMultiplier?: CoinMultiplier }>(), { coinMultiplier: 1 })
+const emit = defineEmits<{ tableCovered: [covered: boolean] }>()
 const layer = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const failed = ref(false)
@@ -32,17 +33,26 @@ const titleSrc = computed(() => winArtwork[props.kind].label === props.label && 
   ? materializedImageSrc(winTitleUrl(props.kind, props.coinMultiplier)) : null)
 let raf = 0
 let observer: ResizeObserver | undefined
+let tableCovered = false
+function setTableCovered(covered: boolean) {
+  if (covered === tableCovered) return
+  tableCovered = covered
+  emit('tableCovered', covered)
+}
 onMounted(() => {
   const root = layer.value!, surface = canvas.value!
   const ctx = surface.getContext('2d')
   const cutaway = triple.value ? cutaways[props.kind] : null
   const standard = STANDARD_WIN_MOTION[props.kind]
   const paintCutaway = ctx && cutaway?.paint(props.effect.tile)
+  const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.4)
-    surface.width = Math.max(1, Math.min(1440, Math.round(surface.clientWidth * dpr)))
-    surface.height = cutaway ? Math.max(1, Math.round(surface.width * surface.clientHeight / Math.max(1, surface.clientWidth)))
-      : Math.round(surface.width * .56)
+    const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1 : 1.4)
+    const width = Math.max(1, Math.min(1440, Math.round(surface.clientWidth * dpr)))
+    const height = cutaway ? Math.max(1, Math.round(width * surface.clientHeight / Math.max(1, surface.clientWidth)))
+      : Math.max(1, Math.round(width * .56))
+    if (surface.width !== width) surface.width = width
+    if (surface.height !== height) surface.height = height
   }
   resize()
   observer = new ResizeObserver(resize)
@@ -70,8 +80,10 @@ onMounted(() => {
     root.style.setProperty('--title-y', (1 - land) * (start ? -36 : -22) + 'px')
     root.style.setProperty('--glint-x', (ramp(ms, titleImpact + 40, titleImpact + 650) * 190 - 45) + '%')
     root.style.setProperty('--meta-alpha', String(lettering * ramp(ms, titleImpact + 40, titleImpact + 260)))
-    if (ctx && paintCutaway) paintCutaway(ctx, elapsed)
-    else if (ctx && !cutaway && ms >= start) {
+    if (ctx && paintCutaway) {
+      const opaque = paintCutaway(ctx, elapsed)
+      setTableCovered(opaque && alpha === 1)
+    } else if (ctx && !cutaway && ms >= start) {
       ctx.setTransform(surface.width / 1000, 0, 0, surface.height / 560, 0, 0)
       ctx.clearRect(0, 0, 1000, 560)
       paintStandardWinFrame(ctx, props.kind, ms - start, standard.impact - start)
@@ -80,7 +92,7 @@ onMounted(() => {
   }
   frame(performance.now())
 })
-onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect() })
+onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); setTableCovered(false) })
 </script>
 
 <template>

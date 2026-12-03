@@ -277,6 +277,7 @@ const presentedWinEffect = computed(() => props.winEffect && winWinnerIndices.va
 const presentedWinPatterns = computed(() => props.winPatterns ?? props.yaotongView?.winPatterns)
 const cinematic = computed(() => props.winEffect && !props.winEffect.reducedMotion && props.winPatterns?.tableFocus
   ? props.winPresentation?.yingzhou : null)
+const tableCovered = ref(false)
 const presentedWinPresentation = computed(() => props.winPresentation && winWinnerIndices.value.length > 1
   ? { ...props.winPresentation, winnerIndices: winWinnerIndices.value } : props.winPresentation)
 const presentedLlmBubbles = computed(() => {
@@ -668,6 +669,7 @@ function onAvatarError(entry: GamePlayer) {
       :wall="wall" :wall-head-drawn="wallHeadDrawn" :wall-count="wallCount"
       :wall-total="wallTotal" :laizi-only="rulesetId === 'yaotong'" :retain-discard-frame="rulesetId === 'yingzhou'"
       :defer-marker-atlases="rulesetId === 'yingzhou'"
+      :covered-by-cinematic="tableCovered"
       :horses="result?.horses" :reveal-hands="tableRevealHands" :winner-index="winningPlayerIndex"
       :joker-tiles="jokerTiles" :wildcard-tiles="wildcardTiles"
       :win-effect="presentedWinEffect" :win-presentation="presentedWinPresentation" :deal-animation="dealAnimation"
@@ -791,6 +793,7 @@ function onAvatarError(entry: GamePlayer) {
       :compact="compactBloodFlowEffects" :reduced="prefersReducedMotion()" />
     <YingzhouWinCinematic v-if="cinematic && winEffect && winPatterns" :key="winEffect.id"
       :coin-multiplier="cinematic.coinMultiplier"
+      @table-covered="tableCovered = $event"
       :source-name="players[winEffect.robbedKongPlayerIndex]?.name"
       :effect="winEffect" :kind="cinematic.kind" :label="winPatterns.winners[0].label" :winner="players[winEffect.winnerIndex].name" />
     <YaotongWinPatterns v-else-if="presentedWinPatterns" :key="`patterns-${presentedWinPatterns.id}`"

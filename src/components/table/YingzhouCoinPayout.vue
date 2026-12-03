@@ -32,11 +32,12 @@ function numberPosition(seat: number) {
 let observer: ResizeObserver | undefined
 let frame = 0
 let finishTimer = 0
-let soundTimer = 0
+let launchTimer = 0
 onMounted(() => {
   const root = layer.value!
   const table = root.parentElement!
   const ctx = reduced ? null : canvas.value?.getContext('2d')
+  const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches
   function measure() {
     const rect = root.getBoundingClientRect()
     width.value = rect.width
@@ -46,9 +47,10 @@ onMounted(() => {
       return { x: avatar.x + avatar.width / 2 - rect.x, y: avatar.y + avatar.height / 2 - rect.y }
     })
     if (ctx && canvas.value) {
-      const scale = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.value.width = Math.round(rect.width * scale)
-      canvas.value.height = Math.round(rect.height * scale)
+      const scale = Math.min(window.devicePixelRatio || 1, touch ? 1 : 2)
+      const w = Math.round(rect.width * scale), h = Math.round(rect.height * scale)
+      if (canvas.value.width !== w) canvas.value.width = w
+      if (canvas.value.height !== h) canvas.value.height = h
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
     }
   }
@@ -56,7 +58,7 @@ onMounted(() => {
   observer = new ResizeObserver(measure)
   observer.observe(root)
   finishTimer = window.setTimeout(() => emit('finished'), duration)
-  if (reduced) soundTimer = window.setTimeout(() => emit('sound', 'coin_collect.ogg'), 150)
+  if (reduced) launchTimer = window.setTimeout(() => emit('sound', 'coin_collect.ogg'), 150)
   if (!ctx) return
   const sprite = artwork(COIN_SPRITE)
   const start = performance.now()
@@ -69,12 +71,15 @@ onMounted(() => {
       spin: 1.25 + Math.random() * 2, angle: Math.random() * Math.PI,
       size: .83 + Math.random() * .46,
     })))
+  if (!sprite || !particles.length) return
+  const firstLaunch = Math.min(...particles.map(coin => coin.delay))
+  const lastLanding = Math.max(...particles.map(coin => coin.delay + coin.travel))
   function paint(now: number) {
     const elapsed = now - start
     const w = width.value, h = height.value
     ctx!.clearRect(0, 0, w, h)
     const end = seats.value[winner]
-    if (sprite && end) for (const coin of particles) {
+    if (end) for (const coin of particles) {
       const progress = (elapsed - coin.delay) / coin.travel
       if (progress <= 0 || progress >= 1) continue
       const origin = seats.value[coin.seat]
@@ -96,15 +101,15 @@ onMounted(() => {
         emit('sound', 'coin_flight.ogg')
       }
     }
-    if (elapsed < duration) frame = requestAnimationFrame(paint)
+    if (elapsed < lastLanding) frame = requestAnimationFrame(paint)
   }
-  frame = requestAnimationFrame(paint)
+  launchTimer = window.setTimeout(() => { frame = requestAnimationFrame(paint) }, firstLaunch)
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
   cancelAnimationFrame(frame)
   clearTimeout(finishTimer)
-  clearTimeout(soundTimer)
+  clearTimeout(launchTimer)
 })
 </script>
 

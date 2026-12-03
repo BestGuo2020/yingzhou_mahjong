@@ -7,6 +7,7 @@ import type { BloodFlowCue } from '../../../game/variants/lotus/bloodFlow/presen
 import type { KongWeatherCue } from '../../../game/variants/yaotong/kongPresentation'
 
 export interface TableProps {
+  coveredByCinematic?: boolean
   /** 颍州实桌允许在手机单张飞牌期间保留上一帧。 */
   retainDiscardFrame?: boolean
   /** 颍州不使用精、替、癞牌面图集。仅在实际出现对应标记时创建。 */

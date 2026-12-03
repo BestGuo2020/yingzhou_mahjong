@@ -34,7 +34,7 @@ import './style.css'
 const { startupScreen } = defineProps<{ startupScreen: ReturnType<typeof createStartupScreen> }>()
 const startupReady = ref(false)
 const url = new URL(window.location.href)
-const EffectsPreview = import.meta.env.DEV && url.searchParams.get('preview') === 'win-effects'
+const EffectsPreview = (import.meta.env.DEV || import.meta.env.MODE === 'android-qa') && url.searchParams.get('preview') === 'win-effects'
   ? defineAsyncComponent(() => import('./dev/WinEffectsPreview.vue')) : null
 const requestedTheme = url.searchParams.get('theme')
 const theme = ref(resolveInitialTableTheme(requestedTheme).theme)

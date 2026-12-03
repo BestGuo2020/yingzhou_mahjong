@@ -227,5 +227,6 @@ export function createKongBloomPainter(supplement: TileType) {
       ctx.fillStyle = wipe; ctx.fillRect(-w / 2, -h / 2, w, h)
     }
     ctx.restore()
+    return lift === 1 && !!table?.naturalWidth && !!storm?.naturalWidth
   }
 }

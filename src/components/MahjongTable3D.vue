@@ -99,9 +99,9 @@ const WALL_DEAL_ORIGIN_Y = 1.1  // 发牌从牌山 head 槽位上方起飞的初
 const isMobileLike = typeof window.matchMedia === 'function'
   && window.matchMedia('(hover: none) and (pointer: coarse)').matches
 let discardRedraw: ReturnType<typeof createDiscardRedraw> | null = null
-// 渲染分辨率上限（清晰度 vs 帧率）：桌面 3、真机 2.5（在 2 的清晰与 3 的帧率间取平衡）。
-// URL 带 ?pr=<数字> 可覆盖。
-let pixelRatioCap = parseFloat(new URLSearchParams(window.location.search).get('pr') ?? '') || (isMobileLike ? 2.5 : 3)
+// 移动端颍州牌桌需要与全屏演出共享 GPU；文字和手牌仍由 DOM 按屏幕像素绘制。
+const mobilePixelRatioCap = props.retainDiscardFrame ? 1.75 : 2.5
+const pixelRatioCap = parseFloat(new URLSearchParams(window.location.search).get('pr') ?? '') || (isMobileLike ? mobilePixelRatioCap : 3)
 
 // 抗锯齿：默认开（二次元渲染已足够轻，真机也能扛）；?aa=off 可关。
 const aaEnabled = new URLSearchParams(window.location.search).get('aa') !== 'off'
@@ -316,7 +316,7 @@ function applyQuality(levelIndex = adaptiveQuality.level) {
 
 function render(time = 0) {
   animationFrame = 0
-  if (!renderer) return
+  if (!renderer || props.coveredByCinematic) return
   rendering = true
   const wasDirty = dirty
   const autoUpdateShadows = renderer.shadowMap.autoUpdate
@@ -631,6 +631,13 @@ onMounted(async () => {
   // compileAsync 等待着色器真正可用；随后提交首帧并跨过两个浏览器合成帧。
   if (destroyed) return
   // 记下这个 promise：卸载时要等它结束再 dispose（见 compilingShaders 的说明）。
+  // 桌上大批牌使用 InstancedMesh，胡牌飞出的单张牌需要另一套着色器。
+  // 让零尺寸的实牌和骰子一同预热，避免手机在胡牌起手时同步链接程序。
+  const warmWinTile = isMobileLike && props.retainDiscardFrame ? makeFaceTile('p1') : null
+  if (warmWinTile) {
+    warmWinTile.scale.setScalar(0)
+    scene.add(warmWinTile)
+  }
   compilingShaders = renderer.compileAsync(scene, camera).then(() => {
     if (!destroyed && renderer) {
       return kongWeather?.prewarm(renderer, camera, prefersReducedMotion())
@@ -639,11 +646,12 @@ onMounted(async () => {
   })
   try {
     await compilingShaders
+    if (!destroyed) dicePresenter.warmWithTableFrame(() => renderer.render(scene, camera))
   } finally {
+    warmWinTile?.removeFromParent()
     compilingShaders = null
   }
   if (destroyed) return
-  dicePresenter.warmWithTableFrame(() => renderer.render(scene, camera))
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
   if (destroyed) return
@@ -726,6 +734,12 @@ watch(() => props.openingStage, (stage) => {
 })
 
 watch(() => props.kongWeather, () => invalidate())
+
+// The opaque cutaway owns the screen. Resume on its first translucent frame,
+// sampling the original effect clock even if the cutaway ended early.
+watch(() => props.coveredByCinematic, covered => {
+  if (!covered) invalidate()
+})
 
 // 骰子值/掷骰者变化（莲花麻将二次掷骰）只影响骰子动画，单独监听并请求重绘。
 watch(() => props.diceValues.join(',') + '|' + props.diceThrowerIndex, () => invalidate())

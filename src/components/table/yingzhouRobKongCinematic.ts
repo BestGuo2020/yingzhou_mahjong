@@ -237,5 +237,6 @@ export function createRobKongPainter(contested: TileType) {
     paintImpact(ctx, ms, width, height)
     if (tile) paintAfterglow(ctx, tile, ms - beat.impact)
     ctx.restore()
+    return ms >= beat.painting && !!clouds?.naturalWidth
   }
 }
