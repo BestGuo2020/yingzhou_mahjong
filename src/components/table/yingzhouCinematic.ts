@@ -48,12 +48,10 @@ export async function preloadEffectTexture(name: string): Promise<void> {
   // Snapshot painted pixels so the first enlargement or flash only samples them.
   if (typeof OffscreenCanvas === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
     try {
-      const atlas = name === TILE_ATLASES.draw.name || name === TILE_ATLASES.rack.name || name === COIN_SPRITE
-      const scale = atlas ? 1 : Math.min(1, 1024 / Math.max(image.naturalWidth, image.naturalHeight))
-      const surface = new OffscreenCanvas(Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale))
+      const surface = new OffscreenCanvas(image.naturalWidth, image.naturalHeight)
       const ctx = surface.getContext('2d')
       if (ctx) {
-        ctx.drawImage(image, 0, 0, surface.width, surface.height)
+        ctx.drawImage(image, 0, 0)
         images.set(name, surface.transferToImageBitmap())
         return
       }

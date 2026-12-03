@@ -99,9 +99,7 @@ const WALL_DEAL_ORIGIN_Y = 1.1  // 发牌从牌山 head 槽位上方起飞的初
 const isMobileLike = typeof window.matchMedia === 'function'
   && window.matchMedia('(hover: none) and (pointer: coarse)').matches
 let discardRedraw: ReturnType<typeof createDiscardRedraw> | null = null
-// 移动端颍州牌桌需要与全屏演出共享 GPU；文字和手牌仍由 DOM 按屏幕像素绘制。
-const mobilePixelRatioCap = props.retainDiscardFrame ? 1.75 : 2.5
-const pixelRatioCap = parseFloat(new URLSearchParams(window.location.search).get('pr') ?? '') || (isMobileLike ? mobilePixelRatioCap : 3)
+const pixelRatioCap = parseFloat(new URLSearchParams(window.location.search).get('pr') ?? '') || (isMobileLike ? 2.5 : 3)
 
 // 抗锯齿：默认开（二次元渲染已足够轻，真机也能扛）；?aa=off 可关。
 const aaEnabled = new URLSearchParams(window.location.search).get('aa') !== 'off'

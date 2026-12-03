@@ -43,8 +43,7 @@ function prepareTitle(event: Event) {
   const ctx = surface?.getContext('2d')
   if (!surface || !ctx) return
   const image = event.currentTarget as HTMLImageElement
-  const width = Math.min(image.naturalWidth, 720)
-  const height = Math.max(1, Math.round(width * image.naturalHeight / image.naturalWidth))
+  const width = image.naturalWidth, height = image.naturalHeight
   const base = document.createElement('canvas')
   base.width = surface.width = width
   base.height = surface.height = height
@@ -87,8 +86,9 @@ onMounted(() => {
   const standard = STANDARD_WIN_MOTION[props.kind]
   const paintCutaway = ctx && cutaway?.paint(props.effect.tile)
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1 : 1.4)
-    const width = Math.max(1, Math.min(1440, Math.round(surface.clientWidth * dpr)))
+    const dpr = window.devicePixelRatio || 1
+    const width = Math.max(1, touch ? Math.round(surface.clientWidth * dpr)
+      : Math.min(1440, Math.round(surface.clientWidth * Math.min(dpr, 1.4))))
     const height = cutaway ? Math.max(1, Math.round(width * surface.clientHeight / Math.max(1, surface.clientWidth)))
       : Math.max(1, Math.round(width * .56))
     if (surface.width !== width) surface.width = width

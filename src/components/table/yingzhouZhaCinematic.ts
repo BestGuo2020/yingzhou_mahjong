@@ -65,22 +65,25 @@ function halo(ctx: Brush, y: number, radius: number, ms: number) {
   ctx.restore()
 }
 
-function wheel(ctx: Brush, metal: EffectImage, x: number, y: number, diameter: number,
+function wheel(ctx: Brush, metal: CanvasPattern, x: number, y: number, diameter: number,
   angle: number, inscribed: number, opacity: number) {
   if (inscribed <= 0 || opacity <= 0) return
   ctx.save()
-  ctx.translate(x, y); ctx.rotate(angle)
+  ctx.translate(x, y); ctx.rotate(angle); ctx.scale(diameter, diameter)
+  const start = -Math.PI / 2, end = start + tau * inscribed
+  ctx.beginPath()
   if (inscribed < 1) {
-    ctx.beginPath(); ctx.moveTo(0, 0)
-    ctx.arc(0, 0, diameter * .72, -Math.PI / 2, -Math.PI / 2 + tau * inscribed)
-    ctx.closePath(); ctx.clip()
-  }
+    ctx.moveTo(0, 0); ctx.arc(0, 0, .72, start, end); ctx.closePath()
+  } else ctx.rect(-.5, -.5, 1, 1)
+  // Fill the sector directly. Clipping two large image draws to a rotating arc
+  // makes Android WebView compile a mask shader in the middle of the charge.
+  ctx.fillStyle = metal
   ctx.globalAlpha = opacity
-  ctx.drawImage(metal, -diameter / 2, -diameter / 2, diameter, diameter)
+  ctx.fill()
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .56
-  ctx.drawImage(metal, -diameter / 2, -diameter / 2, diameter, diameter)
-  ctx.strokeStyle = '#ffda87'; ctx.lineWidth = 1
-  ctx.beginPath(); ctx.arc(0, 0, diameter * .486, 0, tau); ctx.stroke()
+  ctx.fill()
+  ctx.strokeStyle = '#ffda87'; ctx.lineWidth = 1 / diameter
+  ctx.beginPath(); ctx.arc(0, 0, .486, start, end); ctx.stroke()
   ctx.restore()
 }
 
@@ -169,7 +172,12 @@ export function createZhaPainter(declared: TileType) {
   const hall = artwork(ZHA_ART.hall), statue = artwork(ZHA_ART.statue), bank = artwork(ZHA_ART.bank)
   const metal = artwork(ZHA_ART.wheel), light = artwork(ZHA_ART.light), corona = artwork(winArtwork.indicator.texture)
   let front: HTMLCanvasElement | null = null
+  let wheelPattern: CanvasPattern | null = null
   return (ctx: Brush, ms: number) => {
+    if (metal?.width && !wheelPattern) {
+      wheelPattern = ctx.createPattern(metal, 'no-repeat')
+      wheelPattern?.setTransform(new DOMMatrix().translate(-.5, -.5).scale(1 / metal.width, 1 / metal.height))
+    }
     const scale = Math.min(ctx.canvas.width / 1000, ctx.canvas.height / 560)
     const w = ctx.canvas.width / scale, h = ctx.canvas.height / scale
     ctx.setTransform(scale, 0, 0, scale, ctx.canvas.width / 2, ctx.canvas.height / 2)
@@ -193,18 +201,18 @@ export function createZhaPainter(declared: TileType) {
       const charge = ramp(ms, beat.wheel, beat.focus + 260)
       const dissolve = 1 - ramp(age, -20, 370)
       halo(ctx, haloY, height * .216, ms)
-      if (metal?.width) {
-        wheel(ctx, metal, px, py, 340 + 150 * charge, .36 - charge * 1.18, ramp(ms, beat.wheel, beat.focus), dissolve)
-        wheel(ctx, metal, px, py, 260 + 135 * charge, -.5 + charge * .86, ramp(ms, beat.wheel + 110, beat.focus + 120), dissolve * .8)
+      if (wheelPattern) {
+        wheel(ctx, wheelPattern, px, py, 340 + 150 * charge, .36 - charge * 1.18, ramp(ms, beat.wheel, beat.focus), dissolve)
+        wheel(ctx, wheelPattern, px, py, 260 + 135 * charge, -.5 + charge * .86, ramp(ms, beat.wheel + 110, beat.focus + 120), dissolve * .8)
       }
       if (statue?.width) {
         ctx.globalAlpha = .5 + .5 * ramp(ms, beat.tileLands, beat.cardsIn + 280)
         ctx.drawImage(statue, -width / 2, top, width, height); ctx.globalAlpha = 1
       }
       if (bank?.width) seatMist(ctx, bank, top + height, ms)
-      if (metal?.width) {
-        wheel(ctx, metal, px, py, 142 + 132 * charge, .48 - charge * .77, ramp(ms, beat.wheel + 230, beat.focus + 170), .77 * dissolve)
-        wheel(ctx, metal, px, py, 61 + 27 * charge, -.44 + charge * 1.52, charge, dissolve)
+      if (wheelPattern) {
+        wheel(ctx, wheelPattern, px, py, 142 + 132 * charge, .48 - charge * .77, ramp(ms, beat.wheel + 230, beat.focus + 170), .77 * dissolve)
+        wheel(ctx, wheelPattern, px, py, 61 + 27 * charge, -.44 + charge * 1.52, charge, dissolve)
       }
       // Keep the carved face lit while letting the title read against the lower robes.
       if (age > -90) {

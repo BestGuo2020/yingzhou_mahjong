@@ -82,6 +82,14 @@ for (const { device, viewport, mobile } of [
         await page.clock.fastForward(350)
         const title = page.locator('.painted-title .title-pixels')
         await expect(title).toHaveCount(1)
+        const titleSize = await title.evaluate((canvas: HTMLCanvasElement) => {
+          const art = canvas.parentElement!.querySelector('img')!
+          return { rendered: [canvas.width, canvas.height], source: [art.naturalWidth, art.naturalHeight] }
+        })
+        expect(titleSize.rendered).toEqual(titleSize.source)
+        const stage = await page.locator('.win-stage > canvas').evaluate((canvas: HTMLCanvasElement) =>
+          ({ rendered: canvas.width, screen: Math.round(canvas.clientWidth * window.devicePixelRatio) }))
+        expect(stage.rendered).toBe(stage.screen)
         await page.clock.fastForward(3250)
         await page.clock.runFor(32)
         await expect(page.locator('.win-lettering')).toHaveCSS('opacity', '1')
@@ -95,6 +103,11 @@ for (const { device, viewport, mobile } of [
         await page.clock.fastForward(250)
       }
       await expect(layer).toBeVisible()
+      if (mobile) {
+        const coins = await layer.locator('canvas').evaluate(canvas =>
+          ({ rendered: canvas.width, screen: Math.round(canvas.getBoundingClientRect().width * window.devicePixelRatio) }))
+        expect(coins.rendered).toBe(coins.screen)
+      }
       await expect(layer.locator('.effect-number')).toHaveCount(2)
       await expect(layer.getByRole('img', { name: '+18000000' })).toBeVisible()
       await expect(layer.getByRole('img', { name: '−18000000' })).toBeVisible()

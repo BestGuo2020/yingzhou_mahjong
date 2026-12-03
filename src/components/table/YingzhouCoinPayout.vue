@@ -47,7 +47,8 @@ onMounted(() => {
       return { x: avatar.x + avatar.width / 2 - rect.x, y: avatar.y + avatar.height / 2 - rect.y }
     })
     if (ctx && canvas.value) {
-      const scale = Math.min(window.devicePixelRatio || 1, touch ? 1 : 2)
+      const dpr = window.devicePixelRatio || 1
+      const scale = touch ? dpr : Math.min(dpr, 2)
       const w = Math.round(rect.width * scale), h = Math.round(rect.height * scale)
       if (canvas.value.width !== w) canvas.value.width = w
       if (canvas.value.height !== h) canvas.value.height = h
