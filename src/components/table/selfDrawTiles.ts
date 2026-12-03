@@ -22,7 +22,7 @@ export function createSelfDrawTiles(winningTile: TileType) {
 
   return function drawTile(ctx: Brush, shot: TileShot, turn: number, x: number, floor: number, width: number, lift = 0) {
     const image = bodies[shot]
-    if (!image?.naturalWidth) return
+    if (!image?.width) return
     const atlas = TILE_ATLASES[shot]
     const frame = Math.round(turn * (atlas.frames - 1))
     const sx = frame % atlas.columns * atlas.cell, sy = Math.floor(frame / atlas.columns) * atlas.cell

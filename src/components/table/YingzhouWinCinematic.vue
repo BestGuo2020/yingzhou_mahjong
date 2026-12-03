@@ -18,6 +18,13 @@ const props = withDefaults(defineProps<{ effect: WinEffect; kind: WinKind; label
 const emit = defineEmits<{ tableCovered: [covered: boolean] }>()
 const layer = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
+const title = ref<HTMLElement | null>(null)
+const byline = ref<HTMLElement | null>(null)
+const glint = ref<HTMLElement | null>(null)
+const titlePixels = ref<HTMLCanvasElement | null>(null)
+const paintedTitle = ref(false)
+const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches
+let sweepTitle: ((progress: number) => void) | undefined
 const failed = ref(false)
 const zha = { paint: createZhaPainter, beats: ZHA_BEATS, overscale: .29 }
 const cutaways = {
@@ -31,6 +38,40 @@ const zhaCutaway = computed(() => triple.value && (props.kind === 'indicator' ||
 const heading = computed(() => zhaCutaway.value ? '扎杠' : props.label)
 const titleSrc = computed(() => winArtwork[props.kind].label === props.label && !failed.value
   ? materializedImageSrc(winTitleUrl(props.kind, props.coinMultiplier)) : null)
+function prepareTitle(event: Event) {
+  const surface = titlePixels.value
+  const ctx = surface?.getContext('2d')
+  if (!surface || !ctx) return
+  const image = event.currentTarget as HTMLImageElement
+  const width = Math.min(image.naturalWidth, 720)
+  const height = Math.max(1, Math.round(width * image.naturalHeight / image.naturalWidth))
+  const base = document.createElement('canvas')
+  base.width = surface.width = width
+  base.height = surface.height = height
+  const ink = base.getContext('2d')
+  if (!ink) return
+  ink.drawImage(image, 0, 0, width, height)
+  let last = -1
+  sweepTitle = progress => {
+    if (progress === last) return
+    last = progress
+    ctx.clearRect(0, 0, width, height)
+    ctx.drawImage(base, 0, 0)
+    if (progress === 0 || progress === 1) return
+    const dx = Math.sin(112 * Math.PI / 180), dy = -Math.cos(112 * Math.PI / 180)
+    const span = width * dx + height * dy
+    const offset = (progress * 1.9 - .95) * span, halfBand = .09 * span
+    const x = width / 2 + offset * dx, y = height / 2 + offset * dy
+    const shine = ctx.createLinearGradient(x - halfBand * dx, y - halfBand * dy, x + halfBand * dx, y + halfBand * dy)
+    shine.addColorStop(0, 'transparent'); shine.addColorStop(.5, '#fff4c9ad'); shine.addColorStop(1, 'transparent')
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = shine
+    ctx.fillRect(0, 0, width, height)
+    ctx.globalCompositeOperation = 'source-over'
+  }
+  sweepTitle(0)
+  paintedTitle.value = true
+}
 let raf = 0
 let observer: ResizeObserver | undefined
 let tableCovered = false
@@ -40,12 +81,11 @@ function setTableCovered(covered: boolean) {
   emit('tableCovered', covered)
 }
 onMounted(() => {
-  const root = layer.value!, surface = canvas.value!
+  const root = layer.value!, surface = canvas.value!, word = title.value!, meta = byline.value!
   const ctx = surface.getContext('2d')
   const cutaway = triple.value ? cutaways[props.kind] : null
   const standard = STANDARD_WIN_MOTION[props.kind]
   const paintCutaway = ctx && cutaway?.paint(props.effect.tile)
-  const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1 : 1.4)
     const width = Math.max(1, Math.min(1440, Math.round(surface.clientWidth * dpr)))
@@ -74,12 +114,13 @@ onMounted(() => {
     const recoil = Math.sin(after * Math.PI * 2) * (1 - after) * .064
     const tilt = props.kind === 'rob' ? -11 : props.kind === 'self' ? 2 : -4
     root.style.opacity = String(alpha)
-    root.style.setProperty('--title-alpha', String(lettering * ramp(ms, titleImpact - 135, titleImpact - 15)))
-    root.style.setProperty('--title-scale', String(1 + (1 - land) * overscale + recoil))
-    root.style.setProperty('--title-tilt', tilt * (1 - land) + 'deg')
-    root.style.setProperty('--title-y', (1 - land) * (start ? -36 : -22) + 'px')
-    root.style.setProperty('--glint-x', (ramp(ms, titleImpact + 40, titleImpact + 650) * 190 - 45) + '%')
-    root.style.setProperty('--meta-alpha', String(lettering * ramp(ms, titleImpact + 40, titleImpact + 260)))
+    word.style.opacity = String(lettering * ramp(ms, titleImpact - 135, titleImpact - 15))
+    const lift = (1 - land) * (start ? -36 : -22)
+    word.style.transform = `translate(-50%, -50%) translateY(${lift}px) rotate(${tilt * (1 - land)}deg) scale(${1 + (1 - land) * overscale + recoil})`
+    const sweep = ramp(ms, titleImpact + 40, titleImpact + 650)
+    if (sweepTitle) sweepTitle(sweep)
+    else if (glint.value) glint.value.style.transform = `translateX(${sweep * 190 - 95}%)`
+    meta.style.opacity = String(lettering * ramp(ms, titleImpact + 40, titleImpact + 260))
     if (ctx && paintCutaway) {
       const opaque = paintCutaway(ctx, elapsed)
       setTableCovered(opaque && alpha === 1)
@@ -101,14 +142,15 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); setTa
     :aria-label="zhaCutaway ? [winner, heading, label, '三张' + tileName(effect.tile)].join('，') : [winner, label, sourceName, tileName(effect.tile)].filter(Boolean).join('，')">
     <div class="win-stage">
       <canvas ref="canvas" aria-hidden="true"></canvas>
-      <div class="win-lettering">
+      <div ref="title" class="win-lettering" :class="{ 'painted-title': paintedTitle }">
         <template v-if="titleSrc">
-          <img :src="titleSrc" :alt="heading" @error="failed = true" />
-          <i aria-hidden="true" :style="{ maskImage: 'url(' + titleSrc + ')' }"></i>
+          <img :src="titleSrc" :alt="heading" @load="prepareTitle" @error="failed = true" />
+          <canvas v-if="touch && triple" ref="titlePixels" class="title-pixels" aria-hidden="true"></canvas>
+          <i v-if="!paintedTitle" aria-hidden="true" :style="{ maskImage: 'url(' + titleSrc + ')' }"><span ref="glint"></span></i>
         </template>
         <b v-else>{{ heading }}</b>
       </div>
-      <div class="win-byline">{{ winner }}<template v-if="kind === 'rob' && sourceName">抢{{ sourceName }}的{{ tileName(effect.tile) }}</template><template v-else-if="zhaCutaway"><span>·</span>{{ label }}<span>·</span>三张{{ tileName(effect.tile) }}</template><template v-else><span>·</span><template v-if="triple">{{ kind === 'bloom' ? '补得' : kind === 'self' ? '摸得' : '' }}</template>{{ tileName(effect.tile) }}</template></div>
+      <div ref="byline" class="win-byline">{{ winner }}<template v-if="kind === 'rob' && sourceName">抢{{ sourceName }}的{{ tileName(effect.tile) }}</template><template v-else-if="zhaCutaway"><span>·</span>{{ label }}<span>·</span>三张{{ tileName(effect.tile) }}</template><template v-else><span>·</span><template v-if="triple">{{ kind === 'bloom' ? '补得' : kind === 'self' ? '摸得' : '' }}</template>{{ tileName(effect.tile) }}</template></div>
     </div>
   </div>
 </template>
@@ -124,18 +166,23 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); setTa
   width: 100%; height: 100%; display: block;
 }
 .win-lettering {
-  position: absolute; top: 48%; left: 50%; width: min(62%, 110vh, 1080px); opacity: var(--title-alpha, 0);
-  transform: translate(-50%, -50%) translateY(var(--title-y)) rotate(var(--title-tilt)) scale(var(--title-scale));
-  filter: drop-shadow(0 .3em .24em #180b06cb);
+  position: absolute; top: 48%; left: 50%; width: min(62%, 110vh, 1080px); opacity: 0;
+  transform: translate(-50%, -50%); will-change: transform, opacity;
 }
+.win-lettering img, .win-lettering b, .title-pixels { filter: drop-shadow(0 .3em .24em #180b06cb); }
 .win-lettering img { display: block; width: 100%; height: auto; }
+.title-pixels { position: absolute; inset: 0; }
+.painted-title img { opacity: 0; filter: none; }
 .win-lettering i {
-  position: absolute; inset: 0; mask-size: 100% 100%; mix-blend-mode: screen;
-  background: linear-gradient(112deg, transparent calc(var(--glint-x) - 9%), #fff4c9ad var(--glint-x), transparent calc(var(--glint-x) + 9%));
+  position: absolute; inset: 0; overflow: hidden; mask-size: 100% 100%; mix-blend-mode: screen;
+}
+.win-lettering i span {
+  position: absolute; inset: 0; will-change: transform;
+  background: linear-gradient(112deg, transparent 41%, #fff4c9ad 50%, transparent 59%);
 }
 .win-lettering b { display: block; color: #ffe6a4; text-align: center; white-space: nowrap; font: 900 clamp(26px, 6vw, 88px) KaiTi, serif; }
 .win-byline {
-  position: absolute; left: 50%; top: calc(48% + min(10vw, 18vh, 175px) + .3em); transform: translateX(-50%); opacity: var(--meta-alpha, 0);
+  position: absolute; left: 50%; top: calc(48% + min(10vw, 18vh, 175px) + .3em); transform: translateX(-50%); opacity: 0;
   display: flex; align-items: center; gap: .55em; white-space: nowrap; color: #ffe8b9;
   text-shadow: 0 2px 4px #150a00; font: 600 clamp(14px, 1.65vw, 24px) KaiTi, serif; letter-spacing: .16em;
 }

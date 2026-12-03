@@ -40,9 +40,26 @@ export function ramp(t: number, from: number, to: number) {
   return k * k * (3 - 2 * k)
 }
 
-const images = new Map<string, HTMLImageElement>()
+export type EffectImage = ImageBitmap | HTMLImageElement
+const images = new Map<string, EffectImage>()
 export async function preloadEffectTexture(name: string): Promise<void> {
-  images.set(name, await loadDecodedImage(assetUrl(name)))
+  const image = await loadDecodedImage(assetUrl(name))
+  // A bitmap created directly from <img> can still decode its WebP lazily.
+  // Snapshot painted pixels so the first enlargement or flash only samples them.
+  if (typeof OffscreenCanvas === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+    try {
+      const atlas = name === TILE_ATLASES.draw.name || name === TILE_ATLASES.rack.name || name === COIN_SPRITE
+      const scale = atlas ? 1 : Math.min(1, 1024 / Math.max(image.naturalWidth, image.naturalHeight))
+      const surface = new OffscreenCanvas(Math.round(image.naturalWidth * scale), Math.round(image.naturalHeight * scale))
+      const ctx = surface.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(image, 0, 0, surface.width, surface.height)
+        images.set(name, surface.transferToImageBitmap())
+        return
+      }
+    } catch { /* The decoded image can still be drawn on older WebViews. */ }
+  }
+  images.set(name, image)
 }
 
 export function artwork(name: string) {

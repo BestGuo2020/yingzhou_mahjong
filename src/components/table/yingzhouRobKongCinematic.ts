@@ -1,7 +1,7 @@
 import type { TileType } from '../../game/core/contracts/types'
 import { preloadedTileImages } from '../../game/core/presentation/tileAssets'
 import { ROB_KONG_BEATS as beat } from '../../game/variants/yingzhou/winMotion'
-import { artwork, clamp, ramp, ROB_KONG_ART, winArtwork } from './yingzhouCinematic'
+import { type EffectImage, artwork, clamp, ramp, ROB_KONG_ART, winArtwork } from './yingzhouCinematic'
 
 type Brush = CanvasRenderingContext2D
 const sparks = Array.from({ length: 48 }, (_, i) => ({
@@ -64,7 +64,7 @@ function paintFormation(ctx: Brush, tile: HTMLCanvasElement, ms: number) {
   ctx.fillStyle = pool; ctx.fillRect(-320, -320, 640, 640)
   ctx.restore()
   const seal = artwork(ROB_KONG_ART.seal)
-  if (seal?.naturalWidth) {
+  if (seal?.width) {
     ctx.save()
     ctx.transform(1, -.07, .12, .61, 0, 0)
     ctx.globalAlpha = alpha
@@ -108,14 +108,14 @@ function paintCut(ctx: Brush, ms: number, width: number) {
     ctx.lineTo(head, 0); ctx.lineTo(head - length * .26, height / 2); ctx.fill()
   }
   const slash = artwork(winArtwork.rob.texture)
-  if (slash?.naturalWidth) {
+  if (slash?.width) {
     ctx.globalAlpha = fade * draw * .72
     ctx.drawImage(slash, -length / 2, -87, length * draw, 174)
   }
   ctx.restore()
 }
 
-function paintFable(ctx: Brush, ms: number, width: number, height: number, field: HTMLImageElement, bird: HTMLImageElement) {
+function paintFable(ctx: Brush, ms: number, width: number, height: number, field: EffectImage, bird: EffectImage) {
   const open = ramp(ms, beat.tileLands - 70, beat.painting)
   const fade = 1 - ramp(ms, beat.impact - 35, beat.impact + 125)
   if (!open || !fade) return
@@ -126,8 +126,8 @@ function paintFable(ctx: Brush, ms: number, width: number, height: number, field
   ctx.beginPath(); ctx.rect(-width, -aperture / 2, width * 2, aperture); ctx.clip()
   ctx.rotate(-cutAngle)
   const pan = ramp(ms, beat.tileLands - 70, beat.impact + 100)
-  const fieldWidth = Math.max(width, height * field.naturalWidth / field.naturalHeight) * (1.09 - .09 * pan)
-  const fieldHeight = fieldWidth * field.naturalHeight / field.naturalWidth
+  const fieldWidth = Math.max(width, height * field.width / field.height) * (1.09 - .09 * pan)
+  const fieldHeight = fieldWidth * field.height / field.width
   const left = -(fieldWidth - width) * .30 - width / 2
   const top = -(fieldHeight - height) * .58 - height / 2
   ctx.drawImage(field, left, top, fieldWidth, fieldHeight)
@@ -139,7 +139,7 @@ function paintFable(ctx: Brush, ms: number, width: number, height: number, field
   const beakX = left + fieldWidth * (.99 - .31 * approach - .33 * pounce)
   const beakY = top + fieldHeight * (.07 + .24 * approach + .25 * pounce)
   const birdWidth = fieldWidth * (.36 + .14 * approach + .23 * pounce)
-  const birdHeight = birdWidth * bird.naturalHeight / bird.naturalWidth
+  const birdHeight = birdWidth * bird.height / bird.width
   ctx.translate(beakX, beakY)
   ctx.rotate(-.16 + .22 * approach - .12 * pounce)
   ctx.drawImage(bird, -birdWidth * .024, -birdHeight * .9, birdWidth, birdHeight)
@@ -222,21 +222,21 @@ export function createRobKongPainter(contested: TileType) {
     ctx.setTransform(scale, 0, 0, scale, pixelsX / 2, pixelsY / 2)
     ctx.clearRect(-width / 2, -height / 2, width, height)
     ctx.save()
-    if (clouds?.naturalWidth) {
+    if (clouds?.width) {
       const release = ramp(ms, beat.impact, beat.fade)
-      const cover = Math.max(width / clouds.naturalWidth, height / clouds.naturalHeight) * (1.1 - .08 * release)
-      const w = clouds.naturalWidth * cover, h = clouds.naturalHeight * cover
+      const cover = Math.max(width / clouds.width, height / clouds.height) * (1.1 - .08 * release)
+      const w = clouds.width * cover, h = clouds.height * cover
       // Let the real fourth tile read against the felt as it crosses between the seats.
       ctx.globalAlpha = .72 - .43 * ramp(ms, beat.takeoff - 120, beat.cut) + .71 * ramp(ms, beat.tileLands, beat.painting)
       ctx.drawImage(clouds, -w / 2, -h / 2, w, h)
       ctx.globalAlpha = 1
     }
     if (tile) paintFormation(ctx, tile, ms)
-    if (field?.naturalWidth && bird?.naturalWidth) paintFable(ctx, ms, width, height, field, bird)
+    if (field?.width && bird?.width) paintFable(ctx, ms, width, height, field, bird)
     paintCut(ctx, ms, width)
     paintImpact(ctx, ms, width, height)
     if (tile) paintAfterglow(ctx, tile, ms - beat.impact)
     ctx.restore()
-    return ms >= beat.painting && !!clouds?.naturalWidth
+    return ms >= beat.painting && !!clouds?.width
   }
 }

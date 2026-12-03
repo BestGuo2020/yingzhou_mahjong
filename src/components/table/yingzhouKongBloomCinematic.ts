@@ -1,7 +1,7 @@
 import type { TileType } from '../../game/core/contracts/types'
 import { preloadedTileImages } from '../../game/core/presentation/tileAssets'
 import { KONG_BLOOM_BEATS as beat } from '../../game/variants/yingzhou/winMotion'
-import { artwork, clamp, COIN_SPRITE, KONG_BLOOM_ART, ramp, winArtwork } from './yingzhouCinematic'
+import { type EffectImage, artwork, clamp, COIN_SPRITE, KONG_BLOOM_ART, ramp, winArtwork } from './yingzhouCinematic'
 
 type Brush = CanvasRenderingContext2D
 const tau = Math.PI * 2
@@ -10,14 +10,14 @@ const flecks = Array.from({ length: 46 }, (_, i) => ({
   distance: 200 + i * 73 % 390, size: 1.8 + i * 13 % 7, delay: i * 23 % 135,
 }))
 
-function cover(ctx: Brush, image: HTMLImageElement, width: number, height: number, zoom: number) {
-  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * zoom
-  const w = image.naturalWidth * scale, h = image.naturalHeight * scale
+function cover(ctx: Brush, image: EffectImage, width: number, height: number, zoom: number) {
+  const scale = Math.max(width / image.width, height / image.height) * zoom
+  const w = image.width * scale, h = image.height * scale
   ctx.drawImage(image, -w / 2, -h / 2, w, h)
 }
 
 // Draw the real supplement on the ivory front, preserving the aspect ratio of suit and honor faces.
-function paintTile(ctx: Brush, shell: HTMLImageElement, face: HTMLImageElement, ms: number, y: number) {
+function paintTile(ctx: Brush, shell: EffectImage, face: HTMLImageElement, ms: number, y: number) {
   const rise = ramp(ms, 140, 1140)
   const open = ramp(ms, 540, 1590)
   const fold = ramp(ms, beat.rush, beat.through - 30)
@@ -28,7 +28,7 @@ function paintTile(ctx: Brush, shell: HTMLImageElement, face: HTMLImageElement, 
   ctx.globalAlpha *= rise * (1 - fold)
   // Four rectangular afterimages hinge out from the base of a single opaque tile.
   const echo = artwork(KONG_BLOOM_ART.echo)
-  if (echo?.naturalWidth) for (const wing of [-2, 2, -1, 1]) {
+  if (echo?.width) for (const wing of [-2, 2, -1, 1]) {
     ctx.save()
     ctx.translate(0, 56)
     ctx.rotate(wing * .46 * open)
@@ -65,11 +65,11 @@ function paintColumn(ctx: Brush, foot: number, y: number, rise: number, ms: numb
 }
 
 // Warp a forked discharge in adjoining strips. Both endpoints stay pinned as the plasma bends.
-function paintArc(ctx: Brush, texture: HTMLImageElement, x: number, y: number, endX: number, endY: number,
+function paintArc(ctx: Brush, texture: EffectImage, x: number, y: number, endX: number, endY: number,
   ms: number, advance: number, opacity: number, phase: number, gold = false) {
   if (!advance || !opacity) return
   const length = Math.hypot(endX - x, endY - y)
-  const row = texture.naturalHeight / 2
+  const row = texture.height / 2
   const breadth = length * (.28 + .035 * Math.sin(ms / 160 + phase))
   const bend = (u: number) => Math.sin(u * Math.PI) * (14 * Math.sin(u * 9 + ms / 235 + phase) + 5 * Math.sin(u * 24 - ms / 130))
   ctx.save()
@@ -81,14 +81,14 @@ function paintArc(ctx: Brush, texture: HTMLImageElement, x: number, y: number, e
     const span = length * (next - u), offset = bend(u)
     ctx.save()
     ctx.transform(1, (bend(next) - offset) / span, 0, 1, u * length, offset)
-    ctx.drawImage(texture, u * texture.naturalWidth, gold ? row : 0, (next - u) * texture.naturalWidth, row,
+    ctx.drawImage(texture, u * texture.width, gold ? row : 0, (next - u) * texture.width, row,
       0, -breadth / 2, span + .15, breadth)
     ctx.restore()
   }
   ctx.restore()
 }
 
-function paintDebris(ctx: Brush, coin: HTMLImageElement | undefined, ms: number, width: number, height: number) {
+function paintDebris(ctx: Brush, coin: EffectImage | undefined, ms: number, width: number, height: number) {
   const released = ms >= beat.impact
   const passage = ramp(ms, beat.rush, beat.through)
   for (const [i, f] of flecks.entries()) {
@@ -104,7 +104,7 @@ function paintDebris(ctx: Brush, coin: HTMLImageElement | undefined, ms: number,
     ctx.save()
     ctx.translate(x, y); ctx.rotate(f.angle * .8 + ms * .00027 * f.spin)
     ctx.globalAlpha = opacity * Math.min(1, .48 + f.depth * .46)
-    if (coin?.naturalWidth && i % 5 === 0) {
+    if (coin?.width && i % 5 === 0) {
       const phase = Math.floor(ms / 33 * f.spin + i * 5) % 48
       const size = (16 + 26 * f.depth) * (released ? .72 + age * .8 : 1)
       ctx.drawImage(coin, (phase % 8) * 72, Math.floor(phase / 8) * 72, 72, 72, -size / 2, -size / 2, size, size)
@@ -129,14 +129,14 @@ function paintDebris(ctx: Brush, coin: HTMLImageElement | undefined, ms: number,
   }
 }
 
-function paintStrike(ctx: Brush, ms: number, y: number, shock: HTMLImageElement | undefined) {
+function paintStrike(ctx: Brush, ms: number, y: number, shock: EffectImage | undefined) {
   const age = ms - beat.impact
   if (ms < beat.through - 220 || age > 900) return
   const flash = ramp(ms, beat.through - 220, beat.impact) * (1 - ramp(age, 0, 330))
   ctx.save()
   ctx.translate(0, y)
   ctx.globalCompositeOperation = 'lighter'
-  if (age >= 0 && shock?.naturalWidth) {
+  if (age >= 0 && shock?.width) {
     const spread = 1 - (1 - clamp(age / 820)) ** 3
     const w = 55 + spread * 1010, h = 45 + spread * 535
     ctx.globalAlpha = (1 - ramp(age, 180, 900)) * .87
@@ -177,13 +177,13 @@ export function createKongBloomPainter(supplement: TileType) {
     const foot = h * .295 - eye
     const tileY = (1 - rise) * foot * .65 + Math.sin(ms / 465) * 2.5
     ctx.save()
-    if (table?.naturalWidth && change < 1) {
+    if (table?.width && change < 1) {
       ctx.save()
       ctx.translate(0, eyeY); ctx.scale(zoom, zoom); ctx.translate(0, -eye)
       cover(ctx, table, w, h, 1)
       ctx.restore()
     }
-    if (storm?.naturalWidth && change > 0) {
+    if (storm?.width && change > 0) {
       ctx.globalAlpha = change
       cover(ctx, storm, w, h, 1.09 - .08 * ramp(ms, beat.impact, beat.end))
       ctx.globalAlpha = 1
@@ -191,7 +191,7 @@ export function createKongBloomPainter(supplement: TileType) {
     if (change < 1) {
       ctx.save()
       ctx.translate(0, eyeY); ctx.scale(zoom, zoom)
-      if (halo?.naturalWidth) {
+      if (halo?.width) {
         ctx.save()
         const size = 190 + 132 * rise + 48 * ramp(ms, beat.charge, beat.rush)
         ctx.globalAlpha = ramp(ms, 200, 860) * (1 - change)
@@ -200,11 +200,11 @@ export function createKongBloomPainter(supplement: TileType) {
         ctx.restore()
       }
       paintColumn(ctx, foot, tileY, rise * (1 - change), ms)
-      if (shell?.naturalWidth && face?.naturalWidth) paintTile(ctx, shell, face, ms, tileY)
+      if (shell?.width && face?.naturalWidth) paintTile(ctx, shell, face, ms, tileY)
       ctx.restore()
     }
     const current = ramp(ms, beat.charge, beat.charge + 330) * (1 - ramp(ms, beat.impact, beat.impact + 230))
-    if (current > 0 && arc?.naturalWidth) {
+    if (current > 0 && arc?.width) {
       const catchEdge = 1 - ramp(ms, beat.rush - 120, beat.through - 90)
       const target = eyeY + tileY * zoom * catchEdge
       for (const side of [-1, 1]) {
@@ -227,6 +227,6 @@ export function createKongBloomPainter(supplement: TileType) {
       ctx.fillStyle = wipe; ctx.fillRect(-w / 2, -h / 2, w, h)
     }
     ctx.restore()
-    return lift === 1 && !!table?.naturalWidth && !!storm?.naturalWidth
+    return lift === 1 && !!table?.width && !!storm?.width
   }
 }

@@ -20,7 +20,7 @@ export function paintStandardWinFrame(ctx: CanvasRenderingContext2D, kind: WinKi
   ctx.globalCompositeOperation = 'lighter'
 
   function plate(x: number, y: number, w: number, h: number, spin: number, opacity: number) {
-    if (!image?.naturalWidth || opacity <= 0) return
+    if (!image?.width || opacity <= 0) return
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(spin)

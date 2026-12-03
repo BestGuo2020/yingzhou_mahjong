@@ -78,6 +78,18 @@ for (const { device, viewport, mobile } of [
       const now = await page.evaluate(() => Date.now())
       await page.clock.pauseAt(new Date(now + 500))
       await controls.getByRole('button', { name: '抢杠', exact: true }).click({ force: true })
+      if (mobile) {
+        await page.clock.fastForward(350)
+        const title = page.locator('.painted-title .title-pixels')
+        await expect(title).toHaveCount(1)
+        await page.clock.fastForward(3250)
+        await page.clock.runFor(32)
+        await expect(page.locator('.win-lettering')).toHaveCSS('opacity', '1')
+        expect(await title.evaluate((el: HTMLCanvasElement) => {
+          const data = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data
+          return data.some((alpha, i) => i % 4 === 3 && alpha > 128)
+        })).toBe(true)
+      }
       // 通过实际预览按钮启动演出，让牌桌计时推进到金币层挂载。采样期间保留这一帧。
       for (let elapsed = 0; elapsed < 8000 && !await layer.count(); elapsed += 250) {
         await page.clock.fastForward(250)

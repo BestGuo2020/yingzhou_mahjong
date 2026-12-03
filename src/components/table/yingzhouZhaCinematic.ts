@@ -1,7 +1,7 @@
 import type { TileType } from '../../game/core/contracts/types'
 import { preloadedTileImages } from '../../game/core/presentation/tileAssets'
 import { ZHA_BEATS as beat } from '../../game/variants/yingzhou/winMotion'
-import { artwork, clamp, COIN_SPRITE, KONG_BLOOM_ART, ramp, SELF_DRAW_ART, winArtwork, ZHA_ART } from './yingzhouCinematic'
+import { type EffectImage, artwork, clamp, COIN_SPRITE, KONG_BLOOM_ART, ramp, SELF_DRAW_ART, winArtwork, ZHA_ART } from './yingzhouCinematic'
 
 type Brush = CanvasRenderingContext2D
 const tau = Math.PI * 2
@@ -10,7 +10,7 @@ const motes = Array.from({ length: 52 }, (_, i) => ({
   angle: i * 2.399963, distance: 115 + i * 71 % 470, depth: .34 + (i * 37 % 91) / 91, delay: i * 17 % 125,
 }))
 
-function declaredFace(shell: HTMLImageElement, face: HTMLImageElement) {
+function declaredFace(shell: EffectImage, face: HTMLImageElement) {
   const canvas = document.createElement('canvas')
   canvas.width = 168; canvas.height = 224
   const ctx = canvas.getContext('2d')!
@@ -24,12 +24,12 @@ function declaredFace(shell: HTMLImageElement, face: HTMLImageElement) {
   return canvas
 }
 
-function cloudBanks(ctx: Brush, bank: HTMLImageElement, w: number, h: number, ms: number, reveal: number) {
+function cloudBanks(ctx: Brush, bank: EffectImage, w: number, h: number, ms: number, reveal: number) {
   const prologue = ramp(ms, 140, beat.tileLands)
   const release = ramp(ms, beat.impact, beat.impact + 490)
   for (const side of [-1, 1]) {
     const width = Math.min(w * .5, 490) * (side < 0 ? 1 : .91)
-    const height = width * bank.naturalHeight / bank.naturalWidth
+    const height = width * bank.height / bank.width
     ctx.save()
     ctx.translate(side * (w / 2 + 48 + 132 * (1 - reveal) + 29 * release), h / 2 - height * .85)
     ctx.scale(-side, 1)
@@ -40,7 +40,7 @@ function cloudBanks(ctx: Brush, bank: HTMLImageElement, w: number, h: number, ms
   }
 }
 
-function seatMist(ctx: Brush, bank: HTMLImageElement, baseY: number, ms: number) {
+function seatMist(ctx: Brush, bank: EffectImage, baseY: number, ms: number) {
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.translate(side * (245 + 7 * Math.sin(ms / 680 + side)), baseY - (side < 0 ? 77 : 70))
@@ -65,7 +65,7 @@ function halo(ctx: Brush, y: number, radius: number, ms: number) {
   ctx.restore()
 }
 
-function wheel(ctx: Brush, metal: HTMLImageElement, x: number, y: number, diameter: number,
+function wheel(ctx: Brush, metal: EffectImage, x: number, y: number, diameter: number,
   angle: number, inscribed: number, opacity: number) {
   if (inscribed <= 0 || opacity <= 0) return
   ctx.save()
@@ -84,15 +84,15 @@ function wheel(ctx: Brush, metal: HTMLImageElement, x: number, y: number, diamet
   ctx.restore()
 }
 
-function pearlLight(ctx: Brush, light: HTMLImageElement, x: number, y: number, width: number, opacity: number) {
+function pearlLight(ctx: Brush, light: EffectImage, x: number, y: number, width: number, opacity: number) {
   if (opacity <= 0) return
-  const h = width * light.naturalHeight / light.naturalWidth
+  const h = width * light.height / light.width
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = opacity
   ctx.drawImage(light, x - width / 2, y - h / 2, width, h)
   ctx.restore()
 }
 
-function traceToPalm(ctx: Brush, light: HTMLImageElement | undefined, x: number, y: number, px: number, py: number,
+function traceToPalm(ctx: Brush, light: EffectImage | undefined, x: number, y: number, px: number, py: number,
   side: number, t: number) {
   if (t <= 0 || t >= 1) return
   const cx = x + (side || 1) * 21, cy = py + (y - py) * .24
@@ -108,10 +108,10 @@ function traceToPalm(ctx: Brush, light: HTMLImageElement | undefined, x: number,
   ctx.strokeStyle = thread; ctx.globalAlpha = alpha * .2; ctx.lineWidth = 5; ctx.stroke()
   ctx.globalAlpha = alpha; ctx.lineWidth = 1.2; ctx.stroke()
   ctx.restore()
-  if (light?.naturalWidth) pearlLight(ctx, light, tipX, tipY, 65, alpha)
+  if (light?.width) pearlLight(ctx, light, tipX, tipY, 65, alpha)
 }
 
-function triplet(ctx: Brush, front: HTMLCanvasElement, back: HTMLImageElement | undefined, light: HTMLImageElement | undefined,
+function triplet(ctx: Brush, front: HTMLCanvasElement, back: EffectImage | undefined, light: EffectImage | undefined,
   w: number, h: number, px: number, py: number, ms: number) {
   const scatter = clamp((ms - beat.impact) / 740)
   const launch = 1 - (1 - scatter) ** 2
@@ -130,7 +130,7 @@ function triplet(ctx: Brush, front: HTMLCanvasElement, back: HTMLImageElement | 
     ctx.rotate(side * (.19 + (1 - arrive) * .27) + launch * (i % 2 ? 1.1 : -.95))
     ctx.transform(.17 + .83 * Math.abs(Math.cos(turn)), .065 * side, -.09 * side, .8 + .08 * arrive, 0, 0)
     ctx.globalAlpha = ramp(arrive, 0, .23) * (1 - ramp(scatter, .64, 1))
-    const image = Math.cos(turn) < 0 && back?.naturalWidth ? back : front
+    const image = Math.cos(turn) < 0 && back?.width ? back : front
     ctx.drawImage(image, -size / 2, -size * .67, size, size * 1.34)
     ctx.restore()
     const flow = ramp(ms, beat.wheel + i * 125, beat.focus + i * 105)
@@ -138,11 +138,11 @@ function triplet(ctx: Brush, front: HTMLCanvasElement, back: HTMLImageElement | 
   }
 }
 
-function goldDust(ctx: Brush, coin: HTMLImageElement | undefined, w: number, h: number, ms: number, visible: number) {
+function goldDust(ctx: Brush, coin: EffectImage | undefined, w: number, h: number, ms: number, visible: number) {
   for (const [i, f] of motes.entries()) {
     const flying = i % 5 === 0
     const age = clamp((ms - beat.impact - f.delay) / (960 + 560 * f.depth))
-    if (flying && (!coin?.naturalWidth || age <= 0 || age >= 1)) continue
+    if (flying && (!coin?.width || age <= 0 || age >= 1)) continue
     const drift = .07 * Math.sin(ms / 840 + i)
     const radius = flying ? 50 + (w * .27 + f.distance) * (1 - (1 - age) ** 2) : f.distance
     const x = Math.cos(f.angle + drift) * radius * w / 1000
@@ -179,13 +179,13 @@ export function createZhaPainter(declared: TileType) {
     if (reveal > 0) {
       const push = ramp(ms, beat.tileLands, beat.impact), after = ramp(ms, beat.impact, beat.fade)
       const age = ms - beat.impact
-      if (hall?.naturalWidth) {
-        const s = Math.max(w / hall.naturalWidth, h / hall.naturalHeight) * (1.045 + .025 * push)
-        const width = hall.naturalWidth * s, height = hall.naturalHeight * s
+      if (hall?.width) {
+        const s = Math.max(w / hall.width, h / hall.height) * (1.045 + .025 * push)
+        const width = hall.width * s, height = hall.height * s
         ctx.drawImage(hall, -width / 2, -height / 2, width, height)
       }
       const height = h * (.775 + .055 * push - .025 * after)
-      const width = height * (statue?.naturalWidth ? statue.naturalWidth / statue.naturalHeight : .8)
+      const width = height * (statue?.width ? statue.width / statue.height : .8)
       const top = -h * .438 + (1 - reveal) * 23
       // The pearl is at (51%, 54.3%) of the sculpture. Parallax, rings and flare share this anchor.
       const px = width * .01, py = top + height * .543
@@ -193,16 +193,16 @@ export function createZhaPainter(declared: TileType) {
       const charge = ramp(ms, beat.wheel, beat.focus + 260)
       const dissolve = 1 - ramp(age, -20, 370)
       halo(ctx, haloY, height * .216, ms)
-      if (metal?.naturalWidth) {
+      if (metal?.width) {
         wheel(ctx, metal, px, py, 340 + 150 * charge, .36 - charge * 1.18, ramp(ms, beat.wheel, beat.focus), dissolve)
         wheel(ctx, metal, px, py, 260 + 135 * charge, -.5 + charge * .86, ramp(ms, beat.wheel + 110, beat.focus + 120), dissolve * .8)
       }
-      if (statue?.naturalWidth) {
+      if (statue?.width) {
         ctx.globalAlpha = .5 + .5 * ramp(ms, beat.tileLands, beat.cardsIn + 280)
         ctx.drawImage(statue, -width / 2, top, width, height); ctx.globalAlpha = 1
       }
-      if (bank?.naturalWidth) seatMist(ctx, bank, top + height, ms)
-      if (metal?.naturalWidth) {
+      if (bank?.width) seatMist(ctx, bank, top + height, ms)
+      if (metal?.width) {
         wheel(ctx, metal, px, py, 142 + 132 * charge, .48 - charge * .77, ramp(ms, beat.wheel + 230, beat.focus + 170), .77 * dissolve)
         wheel(ctx, metal, px, py, 61 + 27 * charge, -.44 + charge * 1.52, charge, dissolve)
       }
@@ -213,23 +213,23 @@ export function createZhaPainter(declared: TileType) {
         shade.addColorStop(1, 'rgba(29,13,11,.54)')
         ctx.globalAlpha = ramp(age, -90, 270); ctx.fillStyle = shade; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.globalAlpha = 1
       }
-      if (!front && face?.naturalWidth && shell?.naturalWidth) front = declaredFace(shell, face)
+      if (!front && face?.naturalWidth && shell?.width) front = declaredFace(shell, face)
       if (front) triplet(ctx, front, back, light, w, h, px, py, ms)
       goldDust(ctx, coin, w, h, ms, reveal)
-      if (light?.naturalWidth) {
+      if (light?.width) {
         const focus = ramp(ms, beat.focus - 300, beat.impact)
         const flash = ramp(age, -125, 0) * (1 - ramp(age, 0, 360))
         pearlLight(ctx, light, px, py, 32 + 145 * charge + 220 * focus + w * 1.32 * flash,
           (.36 + .58 * focus) * (1 - ramp(age, 150, 520)))
       }
-      if (corona?.naturalWidth && age >= 0 && age < 670) {
+      if (corona?.width && age >= 0 && age < 670) {
         const spread = 1 - (1 - clamp(age / 670)) ** 3, size = 82 + spread * w * 1.16
         ctx.save(); ctx.globalCompositeOperation = 'lighter'
         ctx.globalAlpha = .50 * (1 - ramp(age, 115, 670))
         ctx.drawImage(corona, px - size / 2, py - size * .28, size, size * .56); ctx.restore()
       }
     }
-    if (bank?.naturalWidth) cloudBanks(ctx, bank, w, h, ms, reveal)
+    if (bank?.width) cloudBanks(ctx, bank, w, h, ms, reveal)
     // Dip through the same warm shadow at either cut; the wall counter never shows through the sculpture.
     const shade = '#21120e'
     if (reveal < 1) {
@@ -245,6 +245,6 @@ export function createZhaPainter(declared: TileType) {
       ctx.fillStyle = shade; ctx.fillRect(-w / 2, -h / 2, w, h)
     }
     ctx.restore()
-    return reveal === 1 && !!hall?.naturalWidth
+    return reveal === 1 && !!hall?.width
   }
 }

@@ -1,6 +1,6 @@
 import type { TileType } from '../../game/core/contracts/types'
 import { SELF_DRAW_BEATS as beat } from '../../game/variants/yingzhou/winMotion'
-import { artwork, clamp, COIN_SPRITE, ramp, SELF_DRAW_ART, winArtwork } from './yingzhouCinematic'
+import { type EffectImage, artwork, clamp, COIN_SPRITE, ramp, SELF_DRAW_ART, winArtwork } from './yingzhouCinematic'
 import { createSelfDrawTiles } from './selfDrawTiles'
 
 type Brush = CanvasRenderingContext2D
@@ -9,16 +9,16 @@ const dust = Array.from({ length: 45 }, (_, i) => ({
   angle: i * 2.399963, depth: .35 + (i * 43 % 79) / 79, travel: 142 + i * 71 % 363, spin: .84 + i % 5 * .31,
 }))
 
-function backdrop(ctx: Brush, image: HTMLImageElement | HTMLCanvasElement, w: number, h: number, zoom: number) {
+function backdrop(ctx: Brush, image: EffectImage | HTMLCanvasElement, w: number, h: number, zoom: number) {
   const scale = Math.max(w / image.width, h / image.height) * zoom
   const width = image.width * scale, height = image.height * scale
   ctx.drawImage(image, -width / 2, -height / 2, width, height)
 }
 
-function frontClouds(image: HTMLImageElement) {
+function frontClouds(image: EffectImage) {
   const canvas = document.createElement('canvas')
   canvas.width = 720
-  canvas.height = Math.round(canvas.width * image.naturalHeight / image.naturalWidth)
+  canvas.height = Math.round(canvas.width * image.height / image.width)
   const ctx = canvas.getContext('2d')!
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
   ctx.globalCompositeOperation = 'destination-in'
@@ -40,14 +40,14 @@ function paintRack(ctx: Brush, drawTile: ReturnType<typeof createSelfDrawTiles>,
   }
 }
 
-function paintHand(ctx: Brush, hand: HTMLImageElement, w: number, floor: number, ms: number) {
+function paintHand(ctx: Brush, hand: EffectImage, w: number, floor: number, ms: number) {
   const arrive = ramp(ms, 550, beat.touch)
   const sweep = ramp(ms, beat.touch, beat.turn)
   const lift = ramp(ms, beat.turn + 5, beat.faceUp + 90)
   if (!arrive || lift === 1) return
   const x = -w * .59 + (w * .59 - 3 * pitch) * arrive + (drawnX + 3 * pitch) * sweep - 106 * lift
   const y = floor - 120 - 108 * (1 - arrive) + 24 * sweep - 320 * lift
-  const width = Math.max(755, w * .72), height = width * hand.naturalHeight / hand.naturalWidth
+  const width = Math.max(755, w * .72), height = width * hand.height / hand.width
   ctx.save()
   ctx.translate(x, y); ctx.rotate(.15 + .31 * sweep - .16 * lift)
   ctx.drawImage(hand, -.94 * width, -.84 * height, width, height)
@@ -67,7 +67,7 @@ function paintDrawnTile(ctx: Brush, drawTile: ReturnType<typeof createSelfDrawTi
   ctx.restore()
 }
 
-function columnTexture(silk: HTMLImageElement | undefined) {
+function columnTexture(silk: EffectImage | undefined) {
   const canvas = document.createElement('canvas')
   canvas.width = 156; canvas.height = 620
   const ctx = canvas.getContext('2d')!
@@ -76,7 +76,7 @@ function columnTexture(silk: HTMLImageElement | undefined) {
   column.addColorStop(.46, '#ffdf97'); column.addColorStop(.5, '#fff9da'); column.addColorStop(.54, '#ffdf97')
   column.addColorStop(.76, 'rgba(255,176,54,.19)'); column.addColorStop(1, 'rgba(232,151,42,0)')
   ctx.fillStyle = column; ctx.fillRect(0, 0, canvas.width, canvas.height)
-  if (silk?.naturalWidth) {
+  if (silk?.width) {
     ctx.globalAlpha = .58
     ctx.drawImage(silk, 0, 0, canvas.width, canvas.height)
     ctx.globalAlpha = 1
@@ -108,14 +108,14 @@ function paintColumn(ctx: Brush, column: HTMLCanvasElement, floor: number, h: nu
 }
 
 // A traveling wave bends the serpentine body, tapering to zero at the head and whiskers.
-function paintDragon(ctx: Brush, image: HTMLImageElement, side: -1 | 1, w: number, h: number, ms: number) {
+function paintDragon(ctx: Brush, image: EffectImage, side: -1 | 1, w: number, h: number, ms: number) {
   const near = side === -1
   const start = beat.dragons - (near ? 0 : 140)
   const rise = ramp(ms, start, beat.impact - (near ? 130 : 245))
   const exit = ramp(ms, beat.impact - 15, beat.impact + 225)
   if (!rise || exit === 1) return
   const width = (near ? 475 : 447) * (.65 + .35 * rise + .13 * exit)
-  const height = width * image.naturalHeight / image.naturalWidth
+  const height = width * image.height / image.width
   const x = side * ((1 - rise) * (w * .41) + rise * (near ? 243 : 240))
   const y = (1 - rise) * h * .59 + (near ? 23 : -27) - Math.sin(rise * Math.PI) * 45 - exit * 75
   ctx.save()
@@ -130,14 +130,14 @@ function paintDragon(ctx: Brush, image: HTMLImageElement, side: -1 | 1, w: numbe
     const u = i / bands, dy = wave(u)
     ctx.save()
     ctx.transform(1, (wave((i + 1) / bands) - dy) / (width / bands), 0, 1, (u - .5) * width, dy)
-    ctx.drawImage(image, u * image.naturalWidth, 0, image.naturalWidth / bands, image.naturalHeight,
+    ctx.drawImage(image, u * image.width, 0, image.width / bands, image.height,
       0, -height / 2, width / bands + .22, height)
     ctx.restore()
   }
   ctx.restore()
 }
 
-function paintDust(ctx: Brush, coin: HTMLImageElement | undefined, w: number, h: number, ms: number) {
+function paintDust(ctx: Brush, coin: EffectImage | undefined, w: number, h: number, ms: number) {
   const ascent = ramp(ms, beat.ascent, beat.impact)
   const age = clamp((ms - beat.impact) / 1500)
   for (const [i, mote] of dust.entries()) {
@@ -150,7 +150,7 @@ function paintDust(ctx: Brush, coin: HTMLImageElement | undefined, w: number, h:
     ctx.save()
     ctx.translate(x, y); ctx.rotate(angle + ms * .00033)
     ctx.globalAlpha = .30 + .42 * mote.depth
-    if (treasure && coin?.naturalWidth) {
+    if (treasure && coin?.width) {
       ctx.globalAlpha *= ascent
       const phase = Math.floor(ms / 42 * mote.spin + 3 * i) % 48
       const size = (14 + 16 * mote.depth) * (.7 + .33 * ascent)
@@ -164,13 +164,13 @@ function paintDust(ctx: Brush, coin: HTMLImageElement | undefined, w: number, h:
   }
 }
 
-function paintCrest(ctx: Brush, disc: HTMLImageElement | undefined, h: number, ms: number) {
+function paintCrest(ctx: Brush, disc: EffectImage | undefined, h: number, ms: number) {
   const age = ms - beat.impact
   if (age < -140) return
   ctx.save()
   ctx.translate(0, -h * .02)
   const settle = ramp(age, 15, 450)
-  if (settle && disc?.naturalWidth) {
+  if (settle && disc?.width) {
     const d = 368 + (1 - settle) * 57
     ctx.save()
     ctx.globalAlpha = ramp(age, 15, 190)
@@ -212,10 +212,10 @@ export function createSelfDrawPainter(winningTile: TileType) {
     const push = ramp(ms, 30, beat.touch), cloud = ramp(ms, beat.ascent - 165, beat.dragons + 210)
     const skyZoom = 1 + .14 * ramp(ms, beat.dragons, beat.end)
     ctx.save()
-    if (table?.naturalWidth && cloud < 1) {
+    if (table?.width && cloud < 1) {
       backdrop(ctx, table, w, h, 1 + .048 * push)
     }
-    if (cloud && sky?.naturalWidth) {
+    if (cloud && sky?.width) {
       ctx.globalAlpha = cloud
       backdrop(ctx, sky, w, h, skyZoom)
     }
@@ -236,12 +236,12 @@ export function createSelfDrawPainter(winningTile: TileType) {
       ctx.scale(1 + .072 * push, 1 + .072 * push)
       ctx.globalAlpha = enter
       paintDrawnTile(ctx, drawTile, floor, ms)
-      if (hand?.naturalWidth) paintHand(ctx, hand, w, floor, ms)
+      if (hand?.width) paintHand(ctx, hand, w, floor, ms)
       ctx.restore()
     }
-    if (pearl?.naturalWidth) paintDragon(ctx, pearl, 1, w, h, ms)
-    if (gold?.naturalWidth) paintDragon(ctx, gold, -1, w, h, ms)
-    if (cloud && ms < beat.impact + 225 && sky?.naturalWidth) {
+    if (pearl?.width) paintDragon(ctx, pearl, 1, w, h, ms)
+    if (gold?.width) paintDragon(ctx, gold, -1, w, h, ms)
+    if (cloud && ms < beat.impact + 225 && sky?.width) {
       mist ??= frontClouds(sky)
       ctx.globalAlpha = cloud; backdrop(ctx, mist, w, h, skyZoom); ctx.globalAlpha = 1
     }
@@ -255,6 +255,6 @@ export function createSelfDrawPainter(winningTile: TileType) {
       ctx.fillRect(-w / 2, -h / 2, w, h)
     }
     ctx.restore()
-    return enter === 1 && !!table?.naturalWidth && !!sky?.naturalWidth
+    return enter === 1 && !!table?.width && !!sky?.width
   }
 }
