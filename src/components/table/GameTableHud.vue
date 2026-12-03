@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import YingzhouWinCinematic from './YingzhouWinCinematic.vue'
+import { prepareTripleWinGraphics, type PreparedWinGraphics } from './yingzhouWinWarmup'
+import type { CoinMultiplier } from '../../game/variants/yingzhou/coins'
 import { HAND_REVEAL_MS } from '../../game/variants/yingzhou/winMotion'
 import MahjongTile from '../MahjongTile.vue'
 import TableControlIcon from './TableControlIcon.vue'
@@ -41,6 +43,7 @@ import {
 const MahjongTable3D = defineAsyncComponent(() => import('../MahjongTable3D.vue'))
 
 interface Props {
+  coinMultiplier?: CoinMultiplier
   formatSeatScore?: (score: number) => string
   themeName: TableThemeName
   players: GamePlayer[]
@@ -198,6 +201,21 @@ watch(()=>[props.bloodFlow?.sourceEvent?.id,props.user.drawnTileIndex,props.user
   if(c.width&&c.height)ownDrawScreen.value={sourceId:source.id,x:(b.x+b.width/2-c.x)/c.width,y:(b.y+b.height/2-c.y)/c.height}
 },{immediate:true,flush:'post'})
 
+const preparedWinGraphics = shallowRef<PreparedWinGraphics>()
+let preparingWinGraphics: Promise<void> | undefined
+function prepareWinGraphics() {
+  const owner = tableHudElement.value
+  if (owner && props.rulesetId === 'yingzhou' && props.coinMultiplier === 3 &&
+      !prefersReducedMotion() && window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+    preparingWinGraphics ??= prepareTripleWinGraphics(owner).then(graphics => {
+      if (tableHudElement.value) preparedWinGraphics.value = graphics
+      if (!graphics) preparingWinGraphics = undefined
+    }).catch(() => { preparingWinGraphics = undefined }) // A live effect can allocate its own canvas.
+    return preparingWinGraphics
+  }
+}
+watch([tableHudElement, () => props.coinMultiplier], prepareWinGraphics, { flush: 'post' })
+
 function preloadPlayerImages() {
   if (props.themeName === 'llmAnime') {
     return preloadAnimeCharacterAssets(props.players.map(player => player.characterId))
@@ -218,7 +236,7 @@ async function handleTableReady() {
     new Promise<void>(resolve => { timeout = setTimeout(resolve, imageBudget) }),
   ])
   try {
-    await Promise.allSettled([imageReady, props.waitForAudio?.()])
+    await Promise.allSettled([imageReady, props.waitForAudio?.(), prepareWinGraphics()])
   } finally {
     if (timeout !== undefined) clearTimeout(timeout)
   }
@@ -793,6 +811,7 @@ function onAvatarError(entry: GamePlayer) {
       :compact="compactBloodFlowEffects" :reduced="prefersReducedMotion()" />
     <YingzhouWinCinematic v-if="cinematic && winEffect && winPatterns" :key="winEffect.id"
       :coin-multiplier="cinematic.coinMultiplier"
+      :prepared-graphics="preparedWinGraphics"
       @table-covered="tableCovered = $event"
       :source-name="players[winEffect.robbedKongPlayerIndex]?.name"
       :effect="winEffect" :kind="cinematic.kind" :label="winPatterns.winners[0].label" :winner="players[winEffect.winnerIndex].name" />

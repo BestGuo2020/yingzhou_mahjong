@@ -121,10 +121,12 @@ function paintFable(ctx: Brush, ms: number, width: number, height: number, field
   if (!open || !fade) return
   ctx.save()
   ctx.globalAlpha = fade
-  ctx.rotate(cutAngle)
-  const aperture = (height * Math.cos(cutAngle) + width * Math.abs(Math.sin(cutAngle))) * open
-  ctx.beginPath(); ctx.rect(-width, -aperture / 2, width * 2, aperture); ctx.clip()
-  ctx.rotate(-cutAngle)
+  if (open < 1) {
+    ctx.rotate(cutAngle)
+    const aperture = (height * Math.cos(cutAngle) + width * Math.abs(Math.sin(cutAngle))) * open
+    ctx.beginPath(); ctx.rect(-width, -aperture / 2, width * 2, aperture); ctx.clip()
+    ctx.rotate(-cutAngle)
+  }
   const pan = ramp(ms, beat.tileLands - 70, beat.impact + 100)
   const fieldWidth = Math.max(width, height * field.width / field.height) * (1.09 - .09 * pan)
   const fieldHeight = fieldWidth * field.height / field.width
@@ -222,7 +224,8 @@ export function createRobKongPainter(contested: TileType) {
     ctx.setTransform(scale, 0, 0, scale, pixelsX / 2, pixelsY / 2)
     ctx.clearRect(-width / 2, -height / 2, width, height)
     ctx.save()
-    if (clouds?.width) {
+    const opaquePainting = field?.width && bird?.width && ms >= beat.painting && ms <= beat.impact - 35
+    if (clouds?.width && !opaquePainting) {
       const release = ramp(ms, beat.impact, beat.fade)
       const cover = Math.max(width / clouds.width, height / clouds.height) * (1.1 - .08 * release)
       const w = clouds.width * cover, h = clouds.height * cover

@@ -46,7 +46,7 @@ onScopeDispose(effects.reset)
 
 <template>
   <div class="has-three-scene">
-    <GameTableHud ruleset-id="yingzhou" :theme-name="themeName" :players="players" :user="players[0]" :format-seat-score="score => displayPoints(score, triple ? 3 : 1)"
+    <GameTableHud ruleset-id="yingzhou" :theme-name="themeName" :coin-multiplier="triple ? 3 : 1" :players="players" :user="players[0]" :format-seat-score="score => displayPoints(score, triple ? 3 : 1)"
       :phase="phase" :wall="round.wall" :wall-head-drawn="round.headDrawn" :wall-count="round.wall.length"
       :wall-break-index="round.breakIndex" :flip-tile="round.indicator" :tail-indicator="tailFaceUp(round) ? round.indicator : null"
       :current-player="round.result ? -1 : round.turn" :selected-index="-1" :turn-seconds="0" :last-discard="null"

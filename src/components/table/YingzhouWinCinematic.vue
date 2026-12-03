@@ -12,11 +12,14 @@ import { createKongBloomPainter } from './yingzhouKongBloomCinematic'
 import { createSelfDrawPainter } from './yingzhouSelfDrawCinematic'
 import { createZhaPainter } from './yingzhouZhaCinematic'
 import { paintStandardWinFrame } from './yingzhouStandardWinFrame'
+import { bindWinTitle, makeWinTitleArt } from './yingzhouWinTitle'
+import type { PreparedWinGraphics } from './yingzhouWinWarmup'
 
 const props = withDefaults(defineProps<{ effect: WinEffect; kind: WinKind; label: string; winner: string;
-  sourceName?: string; coinMultiplier?: CoinMultiplier }>(), { coinMultiplier: 1 })
+  sourceName?: string; coinMultiplier?: CoinMultiplier; preparedGraphics?: PreparedWinGraphics }>(), { coinMultiplier: 1 })
 const emit = defineEmits<{ tableCovered: [covered: boolean] }>()
 const layer = ref<HTMLElement | null>(null)
+const stage = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const title = ref<HTMLElement | null>(null)
 const byline = ref<HTMLElement | null>(null)
@@ -38,38 +41,16 @@ const zhaCutaway = computed(() => triple.value && (props.kind === 'indicator' ||
 const heading = computed(() => zhaCutaway.value ? '扎杠' : props.label)
 const titleSrc = computed(() => winArtwork[props.kind].label === props.label && !failed.value
   ? materializedImageSrc(winTitleUrl(props.kind, props.coinMultiplier)) : null)
+// Each keyed cinematic borrows the table's ready canvases for this play only.
+const prepared = triple.value && (zhaCutaway.value || props.kind === 'rob') ? props.preparedGraphics : undefined
+const readyTitle = titleSrc.value ? prepared?.titles.get(titleSrc.value) : undefined
 function prepareTitle(event: Event) {
   const surface = titlePixels.value
-  const ctx = surface?.getContext('2d')
-  if (!surface || !ctx) return
+  if (!surface) return
   const image = event.currentTarget as HTMLImageElement
-  const width = image.naturalWidth, height = image.naturalHeight
-  const base = document.createElement('canvas')
-  base.width = surface.width = width
-  base.height = surface.height = height
-  const ink = base.getContext('2d')
-  if (!ink) return
-  ink.drawImage(image, 0, 0, width, height)
-  let last = -1
-  sweepTitle = progress => {
-    if (progress === last) return
-    last = progress
-    ctx.clearRect(0, 0, width, height)
-    ctx.drawImage(base, 0, 0)
-    if (progress === 0 || progress === 1) return
-    const dx = Math.sin(112 * Math.PI / 180), dy = -Math.cos(112 * Math.PI / 180)
-    const span = width * dx + height * dy
-    const offset = (progress * 1.9 - .95) * span, halfBand = .09 * span
-    const x = width / 2 + offset * dx, y = height / 2 + offset * dy
-    const shine = ctx.createLinearGradient(x - halfBand * dx, y - halfBand * dy, x + halfBand * dx, y + halfBand * dy)
-    shine.addColorStop(0, 'transparent'); shine.addColorStop(.5, '#fff4c9ad'); shine.addColorStop(1, 'transparent')
-    ctx.globalCompositeOperation = 'source-atop'
-    ctx.fillStyle = shine
-    ctx.fillRect(0, 0, width, height)
-    ctx.globalCompositeOperation = 'source-over'
-  }
-  sweepTitle(0)
-  paintedTitle.value = true
+  const art = makeWinTitleArt(image)
+  if (art) sweepTitle = bindWinTitle(surface, art)
+  paintedTitle.value = !!sweepTitle
 }
 let raf = 0
 let observer: ResizeObserver | undefined
@@ -80,7 +61,14 @@ function setTableCovered(covered: boolean) {
   emit('tableCovered', covered)
 }
 onMounted(() => {
-  const root = layer.value!, surface = canvas.value!, word = title.value!, meta = byline.value!
+  const root = layer.value!, surface = prepared?.scene ?? canvas.value!, word = title.value!, meta = byline.value!
+  if (prepared) stage.value!.prepend(surface)
+  if (readyTitle) {
+    word.append(readyTitle.surface)
+    sweepTitle = readyTitle.sweep
+    sweepTitle(0)
+    paintedTitle.value = true
+  }
   const ctx = surface.getContext('2d')
   const cutaway = triple.value ? cutaways[props.kind] : null
   const standard = STANDARD_WIN_MOTION[props.kind]
@@ -133,19 +121,25 @@ onMounted(() => {
   }
   frame(performance.now())
 })
-onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); setTableCovered(false) })
+onBeforeUnmount(() => {
+  cancelAnimationFrame(raf)
+  observer?.disconnect()
+  prepared?.scene.remove()
+  readyTitle?.surface.remove()
+  setTableCovered(false)
+})
 </script>
 
 <template>
   <div ref="layer" class="win-cinematic" :class="{ 'zha-cinematic': zhaCutaway }" :data-win-kind="kind" :data-coin-multiplier="coinMultiplier"
     :style="{ '--word-width': (label.length * 10 + 4) + '%' }" role="status"
     :aria-label="zhaCutaway ? [winner, heading, label, '三张' + tileName(effect.tile)].join('，') : [winner, label, sourceName, tileName(effect.tile)].filter(Boolean).join('，')">
-    <div class="win-stage">
-      <canvas ref="canvas" aria-hidden="true"></canvas>
+    <div ref="stage" class="win-stage">
+      <canvas v-if="!prepared" ref="canvas" aria-hidden="true"></canvas>
       <div ref="title" class="win-lettering" :class="{ 'painted-title': paintedTitle }">
         <template v-if="titleSrc">
           <img :src="titleSrc" :alt="heading" @load="prepareTitle" @error="failed = true" />
-          <canvas v-if="touch && triple" ref="titlePixels" class="title-pixels" aria-hidden="true"></canvas>
+          <canvas v-if="touch && triple && !readyTitle" ref="titlePixels" class="title-pixels" aria-hidden="true"></canvas>
           <i v-if="!paintedTitle" aria-hidden="true" :style="{ maskImage: 'url(' + titleSrc + ')' }"><span ref="glint"></span></i>
         </template>
         <b v-else>{{ heading }}</b>
@@ -162,16 +156,16 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); observer?.disconnect(); setTa
 .win-stage {
   position: absolute; inset: 0;
 }
-.win-stage canvas {
+.win-stage :deep(canvas) {
   width: 100%; height: 100%; display: block;
 }
 .win-lettering {
   position: absolute; top: 48%; left: 50%; width: min(62%, 110vh, 1080px); opacity: 0;
   transform: translate(-50%, -50%); will-change: transform, opacity;
 }
-.win-lettering img, .win-lettering b, .title-pixels { filter: drop-shadow(0 .3em .24em #180b06cb); }
+.win-lettering img, .win-lettering b, .win-lettering :deep(.title-pixels) { filter: drop-shadow(0 .3em .24em #180b06cb); }
 .win-lettering img { display: block; width: 100%; height: auto; }
-.title-pixels { position: absolute; inset: 0; }
+.win-lettering :deep(.title-pixels) { position: absolute; inset: 0; }
 .painted-title img { opacity: 0; filter: none; }
 .win-lettering i {
   position: absolute; inset: 0; overflow: hidden; mask-size: 100% 100%; mix-blend-mode: screen;

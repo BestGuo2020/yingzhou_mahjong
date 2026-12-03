@@ -5,6 +5,7 @@ import { type EffectImage, artwork, clamp, COIN_SPRITE, KONG_BLOOM_ART, ramp, SE
 
 type Brush = CanvasRenderingContext2D
 const tau = Math.PI * 2
+const wheelPatterns = new WeakMap<Brush, CanvasPattern>()
 const scatterTo = [[-.52, -.55], [.32, -.80], [.55, .16]] as const
 const motes = Array.from({ length: 52 }, (_, i) => ({
   angle: i * 2.399963, distance: 115 + i * 71 % 470, depth: .34 + (i * 37 % 91) / 91, delay: i * 17 % 125,
@@ -175,8 +176,14 @@ export function createZhaPainter(declared: TileType) {
   let wheelPattern: CanvasPattern | null = null
   return (ctx: Brush, ms: number) => {
     if (metal?.width && !wheelPattern) {
-      wheelPattern = ctx.createPattern(metal, 'no-repeat')
-      wheelPattern?.setTransform(new DOMMatrix().translate(-.5, -.5).scale(1 / metal.width, 1 / metal.height))
+      wheelPattern = wheelPatterns.get(ctx) ?? null
+      if (!wheelPattern) {
+        wheelPattern = ctx.createPattern(metal, 'no-repeat')
+        if (wheelPattern) {
+          wheelPattern.setTransform(new DOMMatrix().translate(-.5, -.5).scale(1 / metal.width, 1 / metal.height))
+          wheelPatterns.set(ctx, wheelPattern)
+        }
+      }
     }
     const scale = Math.min(ctx.canvas.width / 1000, ctx.canvas.height / 560)
     const w = ctx.canvas.width / scale, h = ctx.canvas.height / scale

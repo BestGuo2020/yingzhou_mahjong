@@ -174,7 +174,7 @@ function quit() {
         @quit="quit" @open-rules="rulesOpen = true" @change-theme="changeTheme" />
       <LobbyView v-if="!round" v-model:settings="settings" v-model:length="length" :theme-name="theme" :balance="balance" :save-failed="saveFailed"
         @start="startBgm(); start()" @open-rules="rulesOpen = true" @open-stats="statsOpen = true" @open-replay="replayNotice = ''; replayOpen = true" />
-      <GameTableHud v-else ruleset-id="yingzhou" :theme-name="theme" :format-seat-score="seatGold"
+      <GameTableHud v-else ruleset-id="yingzhou" :theme-name="theme" :format-seat-score="seatGold" :coin-multiplier="coinRate"
         :players="players" :user="players[0]" :phase="phase" :wall="wall" :wall-total="136" :wall-count="wall.length"
         :wall-head-drawn="headDrawn" :wall-break-index="round.breakIndex" :current-player="round.result ? -1 : actor"
         :dealer="round.dealer" :dice-thrower-index="round.dealer" :dice-values="round.dice"

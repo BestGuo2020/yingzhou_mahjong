@@ -62,6 +62,7 @@ for (const { device, viewport, mobile } of [
       await page.goto('/?preview=win-effects&effect=rob&coins=3&quality=low&theme=jade')
       const controls = page.getByRole('navigation', { name: '特效预览' })
       const layer = page.getByRole('status', { name: '三倍场金币收付' })
+      const firstScene = mobile ? await page.locator('.win-stage > canvas').elementHandle({ timeout: 45_000 }) : null
       await expect(layer).toBeVisible({ timeout: 45_000 })
       await expect(controls.getByRole('button', { name: '三倍场' })).toHaveAttribute('aria-pressed', 'true')
       await expect(layer).toHaveCount(0, { timeout: 10_000 })
@@ -82,6 +83,8 @@ for (const { device, viewport, mobile } of [
         await page.clock.fastForward(350)
         const title = page.locator('.painted-title .title-pixels')
         await expect(title).toHaveCount(1)
+        expect(await page.locator('.win-stage > canvas').evaluate((canvas, previous) => canvas === previous, firstScene)).toBe(true)
+        await firstScene!.dispose()
         const titleSize = await title.evaluate((canvas: HTMLCanvasElement) => {
           const art = canvas.parentElement!.querySelector('img')!
           return { rendered: [canvas.width, canvas.height], source: [art.naturalWidth, art.naturalHeight] }
@@ -90,13 +93,24 @@ for (const { device, viewport, mobile } of [
         const stage = await page.locator('.win-stage > canvas').evaluate((canvas: HTMLCanvasElement) =>
           ({ rendered: canvas.width, screen: Math.round(canvas.clientWidth * window.devicePixelRatio) }))
         expect(stage.rendered).toBe(stage.screen)
-        await page.clock.fastForward(3250)
+        const originalTitle = await title.evaluateHandle((el: HTMLCanvasElement) =>
+          el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data)
+        const changedTitlePixels = () => title.evaluate((el: HTMLCanvasElement, original) => {
+          const pixels = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data
+          let changed = 0
+          for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i + 3] > 128 && Math.abs(pixels[i + 2] - original[i + 2]) > 4) changed++
+          }
+          return changed
+        }, originalTitle)
+        await page.clock.fastForward(3460)
         await page.clock.runFor(32)
         await expect(page.locator('.win-lettering')).toHaveCSS('opacity', '1')
-        expect(await title.evaluate((el: HTMLCanvasElement) => {
-          const data = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data
-          return data.some((alpha, i) => i % 4 === 3 && alpha > 128)
-        })).toBe(true)
+        expect(await changedTitlePixels()).toBeGreaterThan(100)
+        await page.clock.fastForward(750)
+        await page.clock.runFor(32)
+        expect(await changedTitlePixels()).toBe(0)
+        await originalTitle.dispose()
       }
       // 通过实际预览按钮启动演出，让牌桌计时推进到金币层挂载。采样期间保留这一帧。
       for (let elapsed = 0; elapsed < 8000 && !await layer.count(); elapsed += 250) {
